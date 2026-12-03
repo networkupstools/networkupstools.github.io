@@ -649,6 +649,24 @@ Added an optional battery runtime model, enabled by <code class="literal">runtim
 </li><li class="listitem">
 Added <code class="literal">test.battery.stop</code> (the OEM <code class="literal">cancelDischarge</code> action), gated by
      <code class="literal">allow_shutdown</code> like <code class="literal">test.battery.start.deep</code>. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3716" target="_top">PR #3716</a>]
+</li><li class="listitem">
+Added read-only support for the Ragtech Easy Way units ("family 14",
+     "NEW/QUADRI" in the OEM device table; 21 models), which share the USB
+     ids of the Easy Pro but push, on their own, a 32-byte frame with a
+     checksum at 2560 baud instead of answering polls. The new <code class="literal">family</code> option
+     (<code class="literal">auto</code>, <code class="literal">10</code> or <code class="literal">14</code>) selects the protocol; by default the driver first
+     listens passively and only then falls back to the Easy Pro polling,
+     which is unchanged. No write command is known for these units, so
+     nothing is sent to them and no instant commands are offered. Only
+     the on-line and on-battery states, voltages, frequency, load, battery
+     and temperature were checked against captures of the OEM software.
+     The line speed is 2560 baud, set directly (no standard constant); frames
+     are accepted only if the constant registers match a reference confirmed
+     by two frames and the values are plausible, and the rarely seen status
+     bits need two consecutive frames. <code class="literal">battery.charge</code> is 100 on mains with
+     the battery full and a short average otherwise, so the voltage ripple
+     no longer makes the NUT core add a spurious <code class="literal">DISCHRG</code>; <code class="literal">DISCHRG</code> is
+     set on battery. [<a class="ulink" href="https://github.com/networkupstools/nut/issues/3755" target="_top">issue #3755</a>, <a class="ulink" href="https://github.com/networkupstools/nut/pull/3798" target="_top">PR #3798</a>]
 </li></ul></div></li><li class="listitem"><p class="simpara">
 <code class="literal">richcomm_usb</code> driver updates:
 </p><div class="itemizedlist"><ul class="itemizedlist" style="list-style-type: circle; "><li class="listitem">
@@ -6819,4 +6837,4 @@ configure now picks up the right flags for gd automatically if gd
 Shutdowns on FreeBSD using the genericups driver should work again.
    [Petri Riihikallio]
 </li></ul></div></div><div class="section"><div class="titlepage"><div><div><h3 class="title"><a id="_historic_releases"></a>2.34. Historic releases</h3></div></div></div><p>More ancient history is not covered in detail here.</p><p>You can see <a class="ulink" href="docs/history.txt" target="_top">docs/history.txt</a> for more details.</p></div></div><div xmlns="" class="navfooter nut_footer"><hr />
-		Last updated 2026-11-28 13:43:46 -- Network UPS Tools 2.8.5.1898</div><script xmlns="" type="text/javascript">anchors.add();</script><div class="navfooter"><hr /><table width="100%" summary="Navigation footer"><tr><td width="40%" align="left"><a accesskey="p" href="_introduction.html">Prev</a> </td><td width="20%" align="center"> </td><td width="40%" align="right"> <a accesskey="n" href="NUT_Upgrading_Notes.html">Next</a></td></tr><tr><td width="40%" align="left" valign="top"> </td><td width="20%" align="center"><a accesskey="h" href="index.html">Home</a></td><td width="40%" align="right" valign="top"> </td></tr></table></div></body></html>
+		Last updated 2026-12-03 23:34:36 -- Network UPS Tools 2.8.5.1917</div><script xmlns="" type="text/javascript">anchors.add();</script><div class="navfooter"><hr /><table width="100%" summary="Navigation footer"><tr><td width="40%" align="left"><a accesskey="p" href="_introduction.html">Prev</a> </td><td width="20%" align="center"> </td><td width="40%" align="right"> <a accesskey="n" href="NUT_Upgrading_Notes.html">Next</a></td></tr><tr><td width="40%" align="left" valign="top"> </td><td width="20%" align="center"><a accesskey="h" href="index.html">Home</a></td><td width="40%" align="right" valign="top"> </td></tr></table></div></body></html>

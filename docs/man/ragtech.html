@@ -816,6 +816,13 @@ beeps, shows <code>A00</code> on the display and starts a 30 second shutdown
 countdown; the output is cut roughly 60 seconds after <code>LB</code>, whatever the
 charge byte (about 30 % at <code>LB</code>, 13 % at the countdown) says. Use
 <strong>runtime_low</strong> so that hosts shut down before that point.</p></div>
+<div class="paragraph"><p>A second protocol, "family 14", covers the Ragtech Easy Way units (21
+models, Easy Way 500/600/700/1200/1300/1400/1600 in TI, M1 and M2
+variants). They use the same USB ids but a different, push-only
+protocol; see the <strong>FAMILY 14 (EASY WAY)</strong> section below. Support for
+family 14 is <strong>read-only</strong> and was developed from captures of the OEM
+software on one unit (an Easy Way TI 1400, sold as "Easy Way 1500 VA
+GT"); the other 20 models come from the OEM device table only.</p></div>
 <div class="paragraph"><p>This driver is <strong>experimental</strong>. Polling, status decoding and the
 <code>shutdown.stayoff</code> / <code>shutdown.stop</code> instant commands have been
 verified on hardware; <code>shutdown.return</code> and <code>test.battery.start.deep</code>
@@ -829,6 +836,25 @@ not been reverse-engineered yet.</p></div>
 <div class="sectionbody">
 <div class="paragraph"><p>This driver supports the following options in the <strong>ups.conf</strong>:</p></div>
 <div class="dlist"><dl>
+<dt class="hdlist1">
+<strong>family</strong>=<em>auto|10|14</em>
+</dt>
+<dd>
+<p>
+Select the protocol family. The default, <strong>auto</strong>, first listens for a
+few seconds without writing anything to the UPS: if it receives a
+checksum-valid family 14 frame at 2560 baud, the unit is treated as
+family 14; otherwise the driver continues with the family 10 protocol,
+with the serial settings it had before the listen.
+</p>
+<div class="paragraph"><p>Set <strong>family=10</strong> on an Easy Pro unit to skip the listen (and its start-up
+delay of about three seconds, which also applies to <code>-k</code>) and to leave
+the port settings exactly as earlier versions did.</p></div>
+<div class="paragraph"><p>Set <strong>family=14</strong> to require the Easy Way protocol; owners of an Easy Way
+unit are advised to do so, because if the automatic listen ever misses
+the stream, the driver falls back to polling it with family 10 commands,
+which that protocol does not use.</p></div>
+</dd>
 <dt class="hdlist1">
 <strong>iout_calib</strong>=<em>number</em>
 </dt>
@@ -864,6 +890,10 @@ rating from its model table. Setting <strong>va</strong> to the nameplate rating
 corrects <code>ups.power.nominal</code>, <code>ups.realpower.nominal</code> (VA times the
 0.7 power factor) and the computed <code>ups.load</code>.
 </p>
+<div class="paragraph"><p>On family 14 (Easy Way) <strong>va</strong> only corrects <code>ups.power.nominal</code>, for
+units that report another model (for example an Easy Way 1500 GT, which
+identifies itself as the Easy Way 1400 TI); <code>ups.realpower.nominal</code> is
+not published there and <code>ups.load</code> does not depend on it.</p></div>
 </dd>
 <dt class="hdlist1">
 <strong>runtimecal</strong>=<em>runtime_high,load_high,runtime_low,load_low</em>
@@ -1082,6 +1112,90 @@ With <strong>soc_save_interval</strong> set to 0 nothing is written; the estimat
 </div>
 </div>
 <div class="sect1">
+<h2 id="_family_14_easy_way">FAMILY 14 (EASY WAY)</h2>
+<div class="sectionbody">
+<div class="paragraph"><p>The Easy Way units transmit a 32-byte frame about every 1.3 seconds on
+their own, at 2560 baud 8N1, without being asked. The driver only
+reads: it never writes anything to a family 14 unit, it registers no
+instant commands, and <code>upsdrv_shutdown</code> fails (so the <code>FSD</code> handling of
+<code>upsmon</code> cannot power such a UPS off through this driver). If
+<strong>allow_shutdown</strong> is set it is ignored with a warning. No write command
+is known for this family: the OEM device table lists no actions for it
+and none was seen in captures of the OEM software.</p></div>
+<div class="paragraph"><p>Unlike family 10, these units do use the line speed, so the port must be
+at 2560 baud (not the usual 2400: that is the first speed listed for this
+family in the OEM device table, and the OEM software uses it); the driver
+sets that itself. Read at 2400 the stream is corrupted in a systematic
+way: bit 7 of the bytes arrives set and bit 6 is unreliable, so most
+frames fail the checksum, and a few corrupted ones still pass it. A
+speed like 2560 has no standard constant, so the driver asks the system
+for it directly (the <code>termios2</code> interface on Linux, the numeric speed on
+BSD and macOS). If that fails, for instance on a platform without such
+support, the driver logs a warning ("could not set 2560 baud; falling
+back to 2400, expect corrupted frames") and uses 2400; the checks below
+then drop most frames and the data will often be marked stale.</p></div>
+<div class="paragraph"><p>The 8-bit sum of the frame is a weak check (two bytes that both gain bit
+7 add up to zero), so a frame is only accepted if it also passes these:</p></div>
+<div class="ulist"><ul>
+<li>
+<p>
+Registers 0x00 to 0x09 (version, model and calibration constants) are
+fixed in the unit. They must equal a reference, which is taken from two
+consecutive checksum-valid frames having identical values there; nothing
+is published before that, so the start-up takes a few seconds longer. If
+frames keep being dropped for this reason for more than 30 seconds and
+two consecutive ones agree on other values, those become the new
+reference.
+</p>
+</li>
+<li>
+<p>
+The tap index is at most 3, the load at most 150 %, the temperature at
+most 100 degrees C and the battery voltage between 6 and 18 V.
+</p>
+</li>
+<li>
+<p>
+<code>ups.alarm</code> entries, <code>OVER</code> and <code>LB</code> appear, and disappear, only after
+two consecutive accepted frames agree. <code>OL</code>, <code>OB</code> and <code>CHRG</code> follow
+each accepted frame, so a mains cut is reported without that delay.
+</p>
+</li>
+</ul></div>
+<div class="paragraph"><p>Published data: <code>ups.mfr</code>, <code>ups.model</code>, <code>ups.firmware</code>,
+<code>ups.power.nominal</code>, <code>ups.temperature</code>, <code>ups.load</code>, <code>ups.status</code>,
+<code>ups.alarm</code>, <code>input.voltage</code>, <code>input.voltage.nominal</code>,
+<code>output.voltage</code>, <code>output.voltage.nominal</code>, <code>output.frequency</code>,
+<code>output.frequency.nominal</code>, <code>battery.voltage</code>, <code>battery.voltage.nominal</code>
+and <code>battery.charge</code>. There is no output current. <code>ups.load</code> is the
+load ratio reported by the firmware. <code>ups.power.nominal</code> is the number
+in the model name, with the same convention as for family 10;
+<code>ups.realpower.nominal</code> is not published because the OEM table does not
+say whether that number is VA or watts. <code>battery.charge</code> is an estimate
+computed from the battery voltage, as in the OEM software, but that
+voltage wobbles from frame to frame, and the NUT core reads every change
+of <code>battery.charge</code> below 100 as charging or discharging. So the driver
+publishes 100 flat while on mains with the battery-full flag set, and
+otherwise a short exponential average of the estimate (about 5 s) that
+never falls while <code>CHRG</code> is shown and never rises while on battery.
+<code>battery.voltage</code> is the instant value. On battery the driver also sets
+<code>DISCHRG</code>.</p></div>
+<div class="paragraph"><p>What was observed on hardware (mains cut and restored on one TI unit):
+<code>OL</code> and <code>OB</code> follow the firmware&#8217;s on-battery flag, and the voltages,
+frequency, load, battery voltage and temperature match the values shown
+by the OEM software. What is inferred from bit names in the OEM table
+and was <strong>not</strong> observed: <code>CHRG</code> (shown while on mains and the
+battery-full flag is clear), <code>LB</code>, <code>OVER</code>, and every <code>ups.alarm</code> entry.
+<code>BOOST</code>, <code>TRIM</code> and the beeper are not reported. The M1 and M2
+variants follow the OEM table, but the output voltage formula of the M2
+(220 V) models in that table is the 115 V one with different tap factors,
+which looks doubtful, so treat <code>output.voltage</code> on those with suspicion
+until someone confirms it.</p></div>
+<div class="paragraph"><p>If no accepted frame arrives for more than five seconds the data is marked
+stale.</p></div>
+</div>
+</div>
+<div class="sect1">
 <h2 id="_caveats">CAVEATS</h2>
 <div class="sectionbody">
 <div class="paragraph"><p>The serial control lines DTR and RTS are forced low by the driver
@@ -1089,9 +1203,12 @@ immediately after opening the port. Non-zero levels on either line
 are interpreted by the UPS as a remote shutdown signal&#8201;&#8212;&#8201;never run
 this driver alongside other software that toggles those lines on the
 same device node.</p></div>
-<div class="paragraph"><p>Replies are framed by a 0xAA start byte and have no checksum; the
-driver re-synchronizes by scanning for the start byte after any
-short read.</p></div>
+<div class="paragraph"><p>On family 10, replies are framed by a 0xAA start byte and have no
+checksum; the driver re-synchronizes by scanning for the start byte
+after any short read. On family 14 the frames start with <code>55 55 AE</code> and
+end with an 8-bit sum; the driver checks every frame whose sum is right
+against the constants and ranges described above, and keeps the newest
+one that passes.</p></div>
 </div>
 </div>
 <div class="sect1">
@@ -1127,7 +1244,7 @@ Reverse-engineering reference:
 <div id="footnotes"><hr /></div>
 <div id="footer">
 <div id="footer-text">
-Last updated 2026-11-28 13:43:24 UTC -- Network UPS Tools 2.8.5.1898
+Last updated 2026-12-03 23:29:09 UTC -- Network UPS Tools 2.8.5.1917
 <script type="text/javascript">anchors.add();</script>
 </div>
 </div>
