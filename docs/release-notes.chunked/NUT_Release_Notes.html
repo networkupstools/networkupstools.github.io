@@ -464,6 +464,329 @@ Fixed parsing of UPS serial number string from the response, now taking
 </li></ul></div></li><li class="listitem"><p class="simpara">
 <code class="literal">nhs_ser</code> driver updates:
 </p><div class="itemizedlist"><ul class="itemizedlist" style="list-style-type: circle; "><li class="listitem">
+The built-in model data now carries, for the models whose manufacturer
+      product sheet could be matched by name, the nominal power in W, the
+      full-load efficiency (on mains at the same voltage, on mains converting
+      between 120V and 220V, and on battery) and the capacity of the factory
+      batteries. The power factor is derived from that data (most NHS
+      line-interactive models are rated 0.5 or 0.6) instead of always
+      assuming 0.9, which overstated real power and runtime. Values in
+      <code class="literal">ups.conf</code> take precedence over the built-in data: <code class="literal">va</code> (previously
+      ignored for models the driver already knew), <code class="literal">pf</code>, <code class="literal">ah</code> and the new
+      <code class="literal">efficiency_line</code>, <code class="literal">efficiency_line_conv</code> and <code class="literal">efficiency_inverter</code>
+      settings; malformed or out-of-range values are rejected at startup.
+      [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3836" target="_top">PR #3836</a>]
+</li><li class="listitem">
+The model data is a <code class="literal">switch</code> with one <code class="literal">case</code> per model code again, as
+      in the first versions of the driver, instead of a table indexed by the
+      code and filled through a macro. Each value is assigned to a named
+      field, which makes the data of a model easier to maintain and easier
+      to read for whoever maintains the driver. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3836" target="_top">PR #3836</a>]
+</li><li class="listitem">
+Every model value is now resolved in one place and in one order: the
+      <code class="literal">ups.conf</code> setting, then the <code class="literal">case</code> of the reported model, then the
+      "unknown device", which is the answer for a code without a <code class="literal">case</code> and
+      the only holder of the driver’s defaults (power factor, battery
+      voltage, input threshold margin). The helper functions no longer carry
+      defaults of their own. As a consequence, a model the driver does not
+      know no longer stops the driver when <code class="literal">va</code> is not set: that fatal error
+      was raised from inside the polling loop, so the driver started and
+      then died with only "Data stale" visible through <code class="literal">upsdrvctl</code>. A rating
+      that stays unknown just leaves out the variables that depend on it.
+      The <code class="literal">vbat</code> setting is now range-checked at startup. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3836" target="_top">PR #3836</a>]
+</li><li class="listitem">
+Reworked the <code class="literal">battery.runtime</code> estimate. The previous one divided the
+      capacity by the current of the load over a single 12V battery: it
+      ignored the other batteries, the inverter losses and the fact that a
+      lead-acid battery emptied in minutes delivers a fraction of its
+      nominal capacity. Compared with the runtimes the manufacturer declares
+      for 110 products at full and half load, it was within one third of the
+      declared figure in 11% of the cases, ranging from 9 times too low to
+      4.3 times too high. The new estimate shares the load, corrected by the
+      inverter efficiency, among all the batteries and applies Peukert’s law
+      to each one; it is within one third in 88% of the same cases. While
+      the UPS reports no load the variable is now removed, instead of
+      staying at the last value calculated. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3836" target="_top">PR #3836</a>]
+</li><li class="listitem">
+<code class="literal">battery.runtime</code> now counts down during a discharge and comes back
+      on mains. It used to be how long full batteries last at the present
+      load and nothing else, so it only followed the load: on a real unit it
+      went up in the middle of a discharge when the load fell by 1%. The
+      driver now keeps the share of a full battery that is left, which
+      falls with the time on battery and recovers over the new <code class="literal">chargetime</code>
+      setting (12 hours by default). [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3836" target="_top">PR #3836</a>]
+</li><li class="listitem">
+Added the <code class="literal">runtimecal</code>, <code class="literal">chargetime</code> and <code class="literal">idleload</code> settings, with the
+      meaning and format they have in the <code class="literal">blazer</code> and <code class="literal">nutdrv_qx</code> drivers:
+      two runtimes at two loads, from which the driver draws the curve it
+      uses for <code class="literal">battery.runtime</code>. The models whose manufacturer product
+      sheets declare the runtime at full and at half load are calibrated
+      with those two points out of the box, and <code class="literal">runtimecal</code> replaces them
+      with figures measured on the unit itself. A unit whose battery set
+      was changed in <code class="literal">ups.conf</code> (<code class="literal">ah</code>, <code class="literal">numbatteries</code> or <code class="literal">vbat</code>) keeps the
+      estimate from the battery capacity unless it gets a <code class="literal">runtimecal</code> of
+      its own. <code class="literal">battery.charge</code> still comes from the battery voltage. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3836" target="_top">PR #3836</a>]
+</li><li class="listitem">
+<code class="literal">vbat</code> now means only the nominal voltage of one battery (12V in every
+      NHS model), and the driver works out from the voltage reading itself
+      how many batteries it covers. Before, the charge treated <code class="literal">vbat</code> as one
+      battery while <code class="literal">battery.voltage.nominal</code> treated it as the bank, so no
+      value suited both: a two-battery unit reporting 13.6V showed 57% of
+      charge with <code class="literal">vbat = 24</code>. <code class="literal">battery.charge</code> and
+      <code class="literal">battery.voltage.nominal</code> are now right with no setting, whether the
+      UPS reports one battery or a pair. Installations that set <code class="literal">vbat</code> to
+      the bank voltage should remove that line. <code class="literal">vbat</code> also accepts
+      decimals now (for example 12.8), for units whose batteries were
+      replaced by another kind; it used to be truncated to an integer, and
+      <code class="literal">battery.voltage.nominal</code> is published with two decimals accordingly.
+      [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3836" target="_top">PR #3836</a>]
+</li><li class="listitem">
+<code class="literal">battery.voltage</code> and <code class="literal">battery.voltage.nominal</code> now report the voltage
+      of the whole bank, measured and nominal, which is what these names
+      mean in NUT and what the front panel of the UPS shows. Most units
+      send the voltage of one battery whatever the size of the bank, and
+      the driver published that reading as it came: a unit with two
+      batteries in series showed 13.60 where its panel shows 27.2V. For
+      batteries in series the voltage of one battery is now multiplied by
+      their number (see <code class="literal">numbatteries</code> and <code class="literal">battery_series</code>).
+      <code class="literal">battery.charge</code>, <code class="literal">battery.current</code> and <code class="literal">battery.runtime</code> are not
+      affected. Graphs and alerts based on <code class="literal">battery.voltage</code> will show a
+      step after the update. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3836" target="_top">PR #3836</a>]
+</li><li class="listitem">
+<code class="literal">battery.capacity.nominal</code> is now the capacity in Ah, the same value
+      as <code class="literal">battery.capacity</code>. It used to be that capacity multiplied by the
+      power factor, a figure with no meaning. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3836" target="_top">PR #3836</a>]
+</li><li class="listitem">
+The <code class="literal">debug_pkt_raw</code>, <code class="literal">debug_pkt_data</code> and <code class="literal">debug_pkt_hwinfo</code> flags
+      now work when written as flags, with just their name. They were
+      read as values, so the packet diagnostics only turned on when a value
+      was assigned to them (for example <code class="literal">debug_pkt_data = 1</code>). [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3836" target="_top">PR #3836</a>]
+</li><li class="listitem">
+<code class="literal">battery.charge</code> is now a scale from 0% at 10.8V for each 12V battery
+      to 100% at 13.2V, following <code class="literal">vbat</code> in proportion. The previous value
+      was the reading as a percentage of the nominal voltage, which only
+      went from 100% down to about 90% over a complete discharge: in 16
+      discharges logged from a real unit it stayed at 100% until about half
+      of the time was left and showed 90% when the UPS raised its low
+      battery flag. With the new scale that flag falls at 0%, and the value
+      stays within 20 points of the share of the time really left for 74%
+      of the discharge time, against 20% before. It remains an estimate
+      from the voltage alone, as the UPS does not report a charge. The new
+      <code class="literal">charge_scale</code> setting selects another scale, from 10.5V to 12.6V.
+      [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3836" target="_top">PR #3836</a>]
+</li><li class="listitem">
+<code class="literal">ups.status</code> now carries <code class="literal">DISCHRG</code> for as long as the UPS runs on
+      battery. The driver only set <code class="literal">OB</code>, and the NUT core added and removed
+      <code class="literal">DISCHRG</code> by itself as <code class="literal">battery.charge</code> moved, so on a real unit the
+      status alternated between <code class="literal">OB</code> and <code class="literal">OB DISCHRG</code> every few seconds.
+      [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3836" target="_top">PR #3836</a>]
+</li><li class="listitem">
+Reworked how the driver starts talking to the UPS, after the sequence
+      that the Python monitor this driver was ported from has always used.
+      It now tells the UPS to stop sending packets (two stop requests) and
+      discards what had already arrived before it asks for the hardware
+      information packet, and it sends the compatibility, the short and the
+      long request in that order, each followed by a pause, instead of
+      long, short and compatibility 250 ms apart. With the long request
+      last, its answer, the one with the serial number, is the one the
+      driver keeps; before, the serial number could show up in one run and
+      as dashes in the next. The stop requests are also sent when the
+      driver exits. The new <code class="literal">command_delay</code> setting is that pause, in
+      milliseconds (default 1000), named after the setting of the
+      <code class="literal">tripplitesu</code> driver, and the new <code class="literal">stop_packet</code> setting turns the
+      stop requests off (<code class="literal">stop_packet = 0</code>) for a unit that does not take
+      them well. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3836" target="_top">PR #3836</a>]
+</li><li class="listitem">
+Added the <code class="literal">init_packet</code> setting, to choose which request for the
+      hardware information packet is sent to the UPS: the three of them
+      (0, the default), only the compatibility one (1), only the short one
+      (2) or only the long one (3), which is the one answered with the
+      serial number. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3836" target="_top">PR #3836</a>]
+</li><li class="listitem">
+The driver now notices a UPS that stops sending packets while the
+      port stays open, for example with a loose cable on a real serial
+      port. After <code class="literal">silence_timeout</code> seconds without a packet (new setting,
+      default 10, 0 to turn it off) the data are given as stale and the
+      hardware information packet is requested again until the UPS
+      answers. Before, the last values read stayed published as current
+      with no time limit. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3836" target="_top">PR #3836</a>]
+</li><li class="listitem">
+Numbers that were fixed in the code are now settings, each with the
+      old number as its default: <code class="literal">init_long_tries</code>, <code class="literal">init_retry_delay</code>,
+      <code class="literal">init_retry_step</code> and <code class="literal">init_retry_max</code> for the repetition of the
+      request for the hardware information packet (6 long requests, a wait
+      of 2s growing by 0.1s up to 6s), <code class="literal">reopen_tries</code> for the attempts to
+      reopen the port (3), <code class="literal">vin_warn_factor</code> for the doubling of the
+      warning margin of the input voltage thresholds (2),
+      <code class="literal">battery_rating_hours</code> and <code class="literal">peukert_exponent</code> for the runtime
+      estimated from the battery capacity (20 and 1.25) and
+      <code class="literal">charger_unit_ma</code> for the scale of the charger current (30). [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3836" target="_top">PR #3836</a>]
+</li><li class="listitem">
+The two ends of the <code class="literal">battery.charge</code> scale are now published as
+      <code class="literal">battery.voltage.high</code> and <code class="literal">battery.voltage.low</code>, as voltages of the
+      whole bank, and <code class="literal">override.battery.voltage.high</code> and
+      <code class="literal">override.battery.voltage.low</code> in <code class="literal">ups.conf</code> replace them with your
+      own, the way the <code class="literal">blazer</code> and <code class="literal">nutdrv_qx</code> drivers take theirs. The
+      low transfer voltage assumed before the hardware information packet
+      arrives can be given with <code class="literal">default.input.transfer.low</code>. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3836" target="_top">PR #3836</a>]
+</li><li class="listitem">
+The driver manual now describes a problem of the units with a USB
+      port (USB ID <code class="literal">0925:1241</code>) on Linux, and its remedy: the kernel puts
+      the device to sleep a few seconds after the serial port is closed
+      (USB autosuspend) and the unit does not wake up, so the port cannot
+      be opened again when the driver is started or reconnects. A udev
+      rule that keeps the device awake avoids it. Found and solved by
+      @luizluca. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3836" target="_top">PR #3836</a>]
+</li><li class="listitem">
+Added the <code class="literal">serial_flush</code> setting, to choose what the driver discards
+      from the serial port every time it opens it: nothing (0), only the
+      input (1), only the output (2) or the input and the output queues,
+      as before (3, the default). The driver has not sent anything at
+      that moment, so the output queue has nothing of its own to discard.
+      It is there for a machine that stops inside that call, as reported
+      for a Raspberry Pi 3. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3836" target="_top">PR #3836</a>]
+</li><li class="listitem">
+Added the <code class="literal">requesthwpkt</code> setting, to choose when the hardware
+      information packet is requested again while the driver runs: only
+      without a valid one or after a silence, as before (0, the default),
+      also when mains returns from a failure (1), or also after every
+      reading (2). With 1, a unit that selects its input voltage by itself
+      and comes back on another mains voltage gets <code class="literal">input.voltage.nominal</code>,
+      the transfer points and the input voltage thresholds of the new
+      range without restarting the driver; before, they kept the range
+      found at startup. Reported by @luizluca. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3836" target="_top">PR #3836</a>]
+</li><li class="listitem">
+Added the <code class="literal">serial_dtr</code> and <code class="literal">serial_rts</code> settings, which give the DTR
+      and RTS lines of the serial port the state 1 or 0 every time the
+      driver opens it. Without them the driver does not touch the lines,
+      as before. They do, one line at a time, what <code class="literal">cablepower</code> does in
+      the <code class="literal">blazer_ser</code> and <code class="literal">nutdrv_qx</code> drivers. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3836" target="_top">PR #3836</a>]
+</li><li class="listitem">
+Fixed the flags of the hardware information packet (220V input, 220V
+      output, buzzer and others), which were read from the wrong end of
+      their byte. A unit fed from 220V mains was taken as a 120V one and
+      got the 120V transfer points, input voltage thresholds and nominal
+      input voltage. The new <code class="literal">invert_bits_hwinfo</code> and <code class="literal">invert_bits_data</code>
+      settings choose the order of the flags of each packet, should a unit
+      turn out to be different. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3836" target="_top">PR #3836</a>]
+</li><li class="listitem">
+<code class="literal">battery.voltage</code>, <code class="literal">battery.voltage.nominal</code> and <code class="literal">battery.packs</code> are
+      no longer published for the first second or two after startup, while
+      the number of batteries is not known yet. They used to show the
+      reading of one battery, a nominal voltage of 12V and 0 packs until
+      the hardware information packet arrived. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3836" target="_top">PR #3836</a>]
+</li><li class="listitem">
+Fixed <code class="literal">battery.current</code> and <code class="literal">battery.current.total</code>. They are now
+      calculated only while the UPS runs on battery, from the load in W
+      divided by the inverter efficiency, and are 0 on mains, where the
+      batteries do not supply the load; they used to show the on-battery
+      figure at all times and without the inverter losses. The total was
+      always the current of one battery times the number of batteries,
+      which overstated the current of a bank wired in series by as many
+      times as it has batteries. It now follows the wiring: the model data
+      records, from the manufacturer’s product sheets, whether the factory
+      batteries are in series (assumed when unknown), and the new
+      <code class="literal">battery_series</code> setting (1 in series, 0 in parallel) replaces it for
+      units wired differently. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3836" target="_top">PR #3836</a>]
+</li><li class="listitem">
+Data from one UPS is no longer carried over to another. The driver
+      already asked for the hardware information again after reopening the
+      port, so that a replaced UPS would be recognized, but the nominal
+      power, power factor, battery capacity and number of batteries resolved
+      for the previous unit, and its minimum and maximum power statistics,
+      stayed in use. When the answer now shows a different unit (model code,
+      hardware or firmware version, number of batteries or serial number),
+      all of that is discarded, the variables that depended on it are
+      removed and the driver starts over for the new unit, logging a notice.
+      Units that answer exactly alike cannot be told apart and still need a
+      driver restart. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3836" target="_top">PR #3836</a>]
+</li><li class="listitem">
+The two-byte readings of the data packet (input voltage, its minimum
+      and maximum, output voltage, temperature and battery voltage) can now
+      be decoded in two ways, chosen for each reading by the new <code class="literal">read16_vin</code>,
+      <code class="literal">read16_vin_min</code>, <code class="literal">read16_vin_max</code>, <code class="literal">read16_vout</code>, <code class="literal">read16_temp</code> and
+      <code class="literal">read16_vbat</code> settings. 0, the default, keeps the driver’s decoding
+      as an integer part and a fraction, as the manufacturer’s protocol
+      document describes; 1 takes the two bytes as one 16-bit number, as
+      the manufacturer’s own monitoring software does. The two only differ
+      above 255 (25.5V for the battery). [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3836" target="_top">PR #3836</a>]
+</li><li class="listitem">
+The <code class="literal">OVER</code> status is now set when the load goes above the new
+      <code class="literal">overload_perc</code> setting, 105 by default, which is the limit used by
+      the manufacturer’s monitoring software; 0 turns the check off. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3836" target="_top">PR #3836</a>]
+</li><li class="listitem">
+Packet diagnostics (the <code class="literal">debug_pkt_data</code> flag):
+      <code class="literal">experimental.nhs.data.battery_tension</code> and
+      <code class="literal">experimental.nhs.data.nominaltension</code>, the measured and the nominal
+      voltage of the whole bank, now follow the <code class="literal">numbatteries</code> and
+      <code class="literal">battery_series</code> settings and the number of batteries the reading
+      covers. <code class="literal">experimental.nhs.data.perc_output</code> (the old charge formula)
+      and <code class="literal">experimental.nhs.data.timeremain</code> (never calculated, always 0)
+      were removed. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3836" target="_top">PR #3836</a>]
+</li><li class="listitem">
+Fixed the power readings. <code class="literal">ups.power</code> and <code class="literal">output.power</code> now carry the
+      apparent power in VA, and <code class="literal">output.realpower</code> the real power in W:
+      <code class="literal">ups.power</code> used to repeat the real power, and the two <code class="literal">output.*</code>
+      values were exchanged. <code class="literal">output.power.maximum</code> and
+      <code class="literal">output.power.minimum</code> now track the apparent power, and the minimum
+      (also <code class="literal">output.power.minimum.percent</code>) starts from the first reading
+      instead of staying at 0 forever. Graphs and alerts based on these
+      variables will show a step after the upgrade. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3836" target="_top">PR #3836</a>]
+</li><li class="listitem">
+Fixed <code class="literal">input.voltage.high.warning</code> and <code class="literal">input.voltage.high.critical</code>,
+      which added their margin to the high transfer point instead of
+      subtracting it. Both thresholds ended up above the point where the UPS
+      already goes to battery, with the warning above the critical (for a
+      transfer point of 156V: 162.24V and 159.12V, now 149.76V and 152.88V).
+      The doubling of the warning margin is now decided separately for the
+      low and the high pair of <code class="literal">vin_*_perc</code> settings. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3836" target="_top">PR #3836</a>]
+</li><li class="listitem">
+The <code class="literal">serial_flow_control</code> setting now defaults to <code class="literal">none</code> instead of
+      <code class="literal">hardware</code>. The manufacturer’s protocol document specifies no
+      handshaking, and with hardware flow control a port that never raises
+      its "clear to send" line (some USB CDC-ACM bridges, 3-wire serial
+      cables) blocked the request that starts the communication, leaving the
+      UPS silent and the data stale. Installations that relied on the
+      previous default can set <code class="literal">serial_flow_control = hardware</code>. [<a class="ulink" href="https://github.com/networkupstools/nut/issues/3510" target="_top">issue #3510</a>,
+      <a class="ulink" href="https://github.com/networkupstools/nut/pull/3836" target="_top">PR #3836</a>]
+</li><li class="listitem">
+The <code class="literal">bypassasalarm</code> setting now defaults to 0. The "bypass active" status
+      bit had been read as a fault indication, which the manufacturer’s
+      protocol document and monitoring software manual do not say. The event
+      log of that monitoring software shows the bit set in every event logged
+      on mains and clear in every event logged on inverter: it marks that the
+      load is fed from mains, so the previous default reported a healthy UPS
+      as <code class="literal">ALARM OL</code>. Some models keep the bit clear on mains, so the setting
+      remains for units where it marks a real bypass condition. [<a class="ulink" href="https://github.com/networkupstools/nut/issues/3510" target="_top">issue #3510</a>,
+      <a class="ulink" href="https://github.com/networkupstools/nut/pull/3836" target="_top">PR #3836</a>]
+</li><li class="listitem">
+The <code class="literal">[220V IN]</code> and <code class="literal">[220V OUT]</code> alarms are no longer raised. The two
+      status bits behind them only tell that the input or the output is at
+      220V, which the manufacturer’s protocol document lists among the
+      operating states and its monitoring software stores as nominal
+      voltages. As alarms, they left every unit fed from 220V mains with a
+      permanent <code class="literal">ALARM</code> status. The same information is in
+      <code class="literal">input.voltage.nominal</code> and <code class="literal">output.voltage.nominal</code>. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3836" target="_top">PR #3836</a>]
+</li><li class="listitem">
+<code class="literal">ups.efficiency</code> now reports the manufacturer’s full-load rating for the
+      current operating mode and is not published when no rating is known.
+      The previous formula multiplied the input voltage by the output voltage
+      and reported values such as 155%; the protocol has no input power or
+      current from which efficiency could be measured. [<a class="ulink" href="https://github.com/networkupstools/nut/issues/3510" target="_top">issue #3510</a>, <a class="ulink" href="https://github.com/networkupstools/nut/pull/3836" target="_top">PR #3836</a>]
+</li><li class="listitem">
+The <code class="literal">ah</code> setting is no longer mandatory: the model data may supply the
+      capacity, and when neither does, the driver omits <code class="literal">battery.capacity</code>
+      and <code class="literal">battery.runtime</code> instead of exiting. Its format
+      is validated in <code class="literal">upsdrv_initinfo()</code>, before any packet is decoded.
+      Previously it was first read inside the polling loop, so a missing
+      value killed the driver after the first valid data packet and, when
+      started through <code class="literal">upsdrvctl</code>, the only visible symptom was "Data stale".
+      [<a class="ulink" href="https://github.com/networkupstools/nut/issues/3510" target="_top">issue #3510</a>, <a class="ulink" href="https://github.com/networkupstools/nut/pull/3836" target="_top">PR #3836</a>]
+</li><li class="listitem">
+Fixed the <code class="literal">numbatteries</code> override, which was registered under that name
+      but looked up as <code class="literal">numbat</code> and therefore never took effect; the value
+      must now be a positive integer when present. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3836" target="_top">PR #3836</a>]
+</li><li class="listitem">
 Modernized serial communication and added validated settings for baud
       rate, data bits, parity, stop bits, flow control, per-byte read timeout,
       and transmission pacing. Also improved serial resource handling and
@@ -6882,4 +7205,4 @@ configure now picks up the right flags for gd automatically if gd
 Shutdowns on FreeBSD using the genericups driver should work again.
    [Petri Riihikallio]
 </li></ul></div></div><div class="section"><div class="titlepage"><div><div><h3 class="title"><a id="_historic_releases"></a>2.34. Historic releases</h3></div></div></div><p>More ancient history is not covered in detail here.</p><p>You can see <a class="ulink" href="docs/history.txt" target="_top">docs/history.txt</a> for more details.</p></div></div><div xmlns="" class="navfooter nut_footer"><hr />
-		Last updated 2026-12-04 18:15:45 -- Network UPS Tools 2.8.5.1959</div><script xmlns="" type="text/javascript">anchors.add();</script><div class="navfooter"><hr /><table width="100%" summary="Navigation footer"><tr><td width="40%" align="left"><a accesskey="p" href="_introduction.html">Prev</a> </td><td width="20%" align="center"> </td><td width="40%" align="right"> <a accesskey="n" href="NUT_Upgrading_Notes.html">Next</a></td></tr><tr><td width="40%" align="left" valign="top"> </td><td width="20%" align="center"><a accesskey="h" href="index.html">Home</a></td><td width="40%" align="right" valign="top"> </td></tr></table></div></body></html>
+		Last updated 2026-12-04 20:57:27 -- Network UPS Tools 2.8.5.1959</div><script xmlns="" type="text/javascript">anchors.add();</script><div class="navfooter"><hr /><table width="100%" summary="Navigation footer"><tr><td width="40%" align="left"><a accesskey="p" href="_introduction.html">Prev</a> </td><td width="20%" align="center"> </td><td width="40%" align="right"> <a accesskey="n" href="NUT_Upgrading_Notes.html">Next</a></td></tr><tr><td width="40%" align="left" valign="top"> </td><td width="20%" align="center"><a accesskey="h" href="index.html">Home</a></td><td width="40%" align="right" valign="top"> </td></tr></table></div></body></html>
