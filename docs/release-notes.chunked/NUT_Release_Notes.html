@@ -1056,6 +1056,18 @@ Calls that the OpenBSD linker warns about at every link (as misused or
 </li><li class="listitem"><p class="simpara">
 NUT client libraries:
 </p><div class="itemizedlist"><ul class="itemizedlist" style="list-style-type: circle; "><li class="listitem">
+<code class="literal">PyNUTClient</code>: fixed parsing of escaped descriptions and values in
+      server replies, including <code class="literal">GetUPSList()</code> and its consumers. Shared
+      parsing also handles <code class="literal">nutauth.conf</code> values, comments and included
+      filenames using NUT syntax. Authentication arguments are escaped
+      before transmission. Existing response types are preserved; single
+      quotes in configuration values are now literal. [<a class="ulink" href="https://github.com/networkupstools/nut/issues/3620" target="_top">issue #3620</a>, <a class="ulink" href="https://github.com/networkupstools/nut/pull/3629" target="_top">PR #3629</a>]
+</li><li class="listitem">
+The Perl <code class="literal">UPS::Nut</code> module now decodes quoted values and backslash
+      escapes in query/list replies and <code class="literal">nutauth.conf</code> entries, and quotes
+      authentication arguments. Single quotes in configuration are literal.
+      Command descriptions now accept the server’s <code class="literal">CMDDESC</code> response. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3634" target="_top">PR #3634</a>]
+</li><li class="listitem">
 Development installs now provide pkg-config files for the scanner and
       C++ client libraries only when those libraries are built. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3866" target="_top">PR #3866</a>]
 </li><li class="listitem">
@@ -1248,6 +1260,10 @@ Added a <code class="literal">clean_exit()</code> handler similar to that in <co
 </li></ul></div></li><li class="listitem"><p class="simpara">
 <code class="literal">upsd</code> data server updates:
 </p><div class="itemizedlist"><ul class="itemizedlist" style="list-style-type: circle; "><li class="listitem">
+Escape variable and command descriptions from <code class="literal">cmdvartab</code> when sending
+      <code class="literal">DESC</code> and <code class="literal">CMDDESC</code> responses, so embedded quotes, backslashes and
+      hashes are decoded correctly by clients. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3629" target="_top">PR #3629</a>]
+</li><li class="listitem">
 Validate complete numeric values and conversion ranges for <code class="literal">MAXAGE</code>,
       <code class="literal">TRACKINGDELAY</code>, <code class="literal">MAXCONN</code> and <code class="literal">CERTREQUEST</code> in <code class="literal">upsd.conf</code>, retaining
       the previous setting when conversion fails. Preserve public types
@@ -6854,4 +6870,4 @@ configure now picks up the right flags for gd automatically if gd
 Shutdowns on FreeBSD using the genericups driver should work again.
    [Petri Riihikallio]
 </li></ul></div></div><div class="section"><div class="titlepage"><div><div><h3 class="title"><a id="_historic_releases"></a>2.34. Historic releases</h3></div></div></div><p>More ancient history is not covered in detail here.</p><p>You can see <a class="ulink" href="docs/history.txt" target="_top">docs/history.txt</a> for more details.</p></div></div><div xmlns="" class="navfooter nut_footer"><hr />
-		Last updated 2026-12-04 15:04:47 -- Network UPS Tools 2.8.5.1959</div><script xmlns="" type="text/javascript">anchors.add();</script><div class="navfooter"><hr /><table width="100%" summary="Navigation footer"><tr><td width="40%" align="left"><a accesskey="p" href="_introduction.html">Prev</a> </td><td width="20%" align="center"> </td><td width="40%" align="right"> <a accesskey="n" href="NUT_Upgrading_Notes.html">Next</a></td></tr><tr><td width="40%" align="left" valign="top"> </td><td width="20%" align="center"><a accesskey="h" href="index.html">Home</a></td><td width="40%" align="right" valign="top"> </td></tr></table></div></body></html>
+		Last updated 2026-12-04 15:15:57 -- Network UPS Tools 2.8.5.1959</div><script xmlns="" type="text/javascript">anchors.add();</script><div class="navfooter"><hr /><table width="100%" summary="Navigation footer"><tr><td width="40%" align="left"><a accesskey="p" href="_introduction.html">Prev</a> </td><td width="20%" align="center"> </td><td width="40%" align="right"> <a accesskey="n" href="NUT_Upgrading_Notes.html">Next</a></td></tr><tr><td width="40%" align="left" valign="top"> </td><td width="20%" align="center"><a accesskey="h" href="index.html">Home</a></td><td width="40%" align="right" valign="top"> </td></tr></table></div></body></html>
