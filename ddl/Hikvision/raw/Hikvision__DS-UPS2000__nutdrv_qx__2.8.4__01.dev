@@ -1,0 +1,103 @@
+# DEVICE:URL:REPORT: https://github.com/networkupstools/nut-ddl/issues/72
+
+# DEVICE:COMMENT:
+# Device dump of a Hikvision DS-UPS2000 (battery.voltage.nominal 24 V),
+# collected on 2026-12-06 with NUT 2.8.4 on ZimaOS 1.8.1 (a Buildroot-based
+# NAS OS) on a ZimaBoard 2 (x86_64).
+#
+# Connection: USB, Cypress USB-to-serial bridge (USB ID 0665:5161), NOT the
+# Richcomm 0925:1234 bridge. Firmware V3.65. Protocol Megatec/Q1
+# (driver.version.data: Megatec 0.08), autodetected by nutdrv_qx.
+#
+# The unit does not report manufacturer, model, serial number or runtime.
+# battery.charge is the driver's estimate from battery.voltage
+# (battery.voltage.low 20.8 V .. battery.voltage.high 26.0 V).
+#
+# The two driver.parameter.override.x.additional.* values were written by the
+# host OS's UPS settings; they are not NUT variables and NUT ignores them.
+#
+# RW variables (upsrw): ups.delay.shutdown and ups.delay.start, both
+# "RANGE NUMBER". Megatec limits apply: ups.delay.shutdown 12..600 s and whole
+# minutes above 60; ups.delay.start in whole minutes. Both can be changed at
+# runtime with upsrw and read back with upsc.
+#
+# Behaviour observed on the hardware (2026-12-06):
+# - shutdown.return works: the outlets go off ups.delay.shutdown seconds after
+#   the command, and come back once mains is present.
+# - ups.delay.start counts from the moment the outlets were cut, not from
+#   mains returning: after an outage longer than ups.delay.start, the outlets
+#   come back seconds after mains.
+# - If mains returns BETWEEN shutdown.return and the cut, the UPS still cuts
+#   its outlets and then keeps them off, also through a later outage and
+#   return, until its power button is pressed. Seen twice: with
+#   ups.delay.start 180 (S02R0003) and with 0 (S02). Hosts that send
+#   shutdown.return should keep ups.delay.shutdown short (just above their own
+#   shutdown time) and skip the command if the UPS is already back on line.
+# DEVICE:EOC
+
+# DEVICE:COMMENT-BLOCK:UPSCONF:
+# [ups]
+#         driver = nutdrv_qx
+#         port = auto
+#         vendorid = 0665
+#         productid = 5161
+# DEVICE:EOC
+
+# upsc output:
+battery.charge: 100	#COMMENT: estimated by the driver from battery.voltage
+battery.runtime: 	#COMMENT: not reported by this unit
+battery.voltage: 26.8
+battery.voltage.high: 26.00
+battery.voltage.low: 20.80
+battery.voltage.nominal: 24.0
+device.serial: 	#COMMENT: not reported by this unit
+device.type: ups
+driver.debug: 0
+driver.flag.allow_killpower: 0
+driver.name: nutdrv_qx
+driver.parameter.bus: 001	#COMMENT: added by the host OS; not needed to match the device
+driver.parameter.override.x.additional.devicetype: USB	#COMMENT: written by the host OS, not a NUT variable
+driver.parameter.override.x.additional.lowbatt: 15	#COMMENT: written by the host OS, not a NUT variable
+driver.parameter.pollfreq: 30
+driver.parameter.pollinterval: 2
+driver.parameter.port: auto
+driver.parameter.productid: 5161
+driver.parameter.synchronous: auto
+driver.parameter.vendorid: 0665
+driver.state: quiet
+driver.version: 2.8.4
+driver.version.data: Megatec 0.08
+driver.version.internal: 0.45
+driver.version.usb: libusb-1.0.29 (API: 0x0100010B)
+input.current.nominal: 5.0
+input.frequency: 50.0
+input.frequency.nominal: 50
+input.voltage: 214.0
+input.voltage.fault: 0.0
+input.voltage.nominal: 220
+output.voltage: 214.0
+ups.beeper.status: enabled
+ups.delay.shutdown: 30
+ups.delay.start: 180
+ups.firmware: V3.65
+ups.load: 5
+ups.productid: 5161
+ups.serial: 	#COMMENT: not reported by this unit
+ups.status: OL
+
+# upscmd -l output:
+#CMD:beeper.toggle
+#CMD:driver.killpower
+#CMD:driver.reload
+#CMD:driver.reload-or-error
+#CMD:driver.reload-or-exit
+#CMD:load.off
+#CMD:load.on
+#CMD:shutdown.default
+#CMD:shutdown.return	#COMMENT: tested, works (see the device comment above)
+#CMD:shutdown.stayoff
+#CMD:shutdown.stop
+#CMD:test.battery.start
+#CMD:test.battery.start.deep
+#CMD:test.battery.start.quick
+#CMD:test.battery.stop
