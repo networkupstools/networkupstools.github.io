@@ -128,6 +128,13 @@ Potentially a breaking change for existing deployments with some flaw in
   but the server failed to apply some aspect of that, it should now abort
   with an explanation (and not proceed with insecure start-up like it could
   do before). [<a class="ulink" href="https://github.com/networkupstools/nut/issues/3331" target="_top">issue #3331</a>, <a class="ulink" href="https://github.com/networkupstools/nut/pull/3435" target="_top">PR #3435</a>]
+</li><li class="listitem">
+OpenSSL builds without <code class="literal">X509_V_ERR_HOSTNAME_MISMATCH</code> now retain
+  certificate verification errors even when a subject alternative name
+  matches. Connections using expired or not-yet-valid certificates can
+  therefore fail where they previously succeeded with verification enabled.
+  Renew expired certificates or correct certificate validity dates before
+  upgrading. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3768" target="_top">PR #3768</a>]
 </li><li class="listitem"><p class="simpara">
 Enabled support for <code class="literal">nutauth.conf</code> files to provide credentials and/or
   SSL settings in clients which previously only did best-effort attempts at
@@ -178,12 +185,88 @@ Deployments using <code class="literal">nutdrv_qx</code> driver with <code class
   The quirk (and its default by USB ID) now also applies with an explicit
   <code class="literal">subdriver = cypress</code> setting, which used to turn it off. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3720" target="_top">PR #3720</a>]
 </li><li class="listitem">
+The <code class="literal">snmp-ups</code> mappings <code class="literal">vertiv</code> (Liebert PSI5), <code class="literal">mge</code> and <code class="literal">cpqpower</code>
+  no longer expose <code class="literal">ups.delay.start</code> or <code class="literal">ups.delay.shutdown</code>. The objects
+  previously used for these settings control the UPS output. Remove
+  <code class="literal">ondelay</code> and <code class="literal">offdelay</code> from <code class="literal">ups.conf</code> for these mappings. With <code class="literal">mge</code>
+  and <code class="literal">cpqpower</code>, pass the delay in seconds to the <code class="literal">load.on.delay</code> or
+  <code class="literal">load.off.delay</code> instant command when scheduling an output change.
+  [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3881" target="_top">PR #3881</a>]
+</li><li class="listitem">
+With the <code class="literal">snmp-ups</code> <code class="literal">cyberpower</code> subdriver, <code class="literal">shutdown.stayoff</code> now
+  requests a shutdown that keeps the output off when utility power returns.
+  The default <code class="literal">snmp-ups</code> shutdown sequence can reach this command if
+  <code class="literal">shutdown.return</code> fails. Check the card’s shutoff delay if you use
+  stay-off. The driver’s <code class="literal">offdelay</code> setting controls the separate sleep
+  delay used by <code class="literal">shutdown.return</code>. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3890" target="_top">PR #3890</a>]
+</li><li class="listitem">
+If you compensated for the <code class="literal">apcc</code> subdriver’s threefold delay scaling in
+  <code class="literal">snmp-ups</code>, remove that workaround when upgrading. Use the desired
+  number of seconds for <code class="literal">ondelay</code> and <code class="literal">offdelay</code> in <code class="literal">ups.conf</code>, and in
+  scripts that set <code class="literal">ups.delay.start</code> or <code class="literal">ups.delay.shutdown</code>. Scripts that
+  read these variables now receive the delay in seconds. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3882" target="_top">PR #3882</a>]
+</li><li class="listitem">
+For APC UPSes monitored with the <code class="literal">snmp-ups</code> <code class="literal">apcc</code> mapping, update any rules
+  that used <code class="literal">OFF</code> to detect software bypass. The driver now reports <code class="literal">BYPASS</code>
+  for that state, so <code class="literal">upsmon</code> can issue its bypass notification when the
+  UPS enters software bypass. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3892" target="_top">PR #3892</a>]
+</li><li class="listitem">
+With the <code class="literal">snmp-ups</code> <code class="literal">eaton_pw_nm2</code> and <code class="literal">eaton_pxg_ups</code> mappings, <code class="literal">ups.power</code>
+  now reports the measured total apparent power in VA. Use <code class="literal">ups.realpower</code> for
+  measured total watts. Each reading requires its corresponding XUPS total.
+  If an older card only supplies watts per phase, use <code class="literal">output.realpower</code>
+  for a single-phase output or <code class="literal">output.L1.realpower</code> through
+  <code class="literal">output.L3.realpower</code> for a three-phase output. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3895" target="_top">PR #3895</a>]
+</li><li class="listitem">
+If a dashboard or alert divides Huawei <code class="literal">output.power.nominal</code> by ten for
+  a 240, 250, 280, or 300 kVA UPS with <code class="literal">snmp-ups</code>, remove that adjustment.
+  The driver now reports the correct rating in Volt-Amperes for the documented
+  INTEGER codes. A 10 kVA UPS2000 sends Gauge32 10 for this object
+  and previously appeared to have a much larger capacity. Devices that
+  send a type other than INTEGER now omit this variable. This also
+  affects larger units if their agents send a valid code as Gauge32.
+  Adjust any alerts that require a numeric rating. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3896" target="_top">PR #3896</a>]
+</li><li class="listitem">
+If you use <code class="literal">snmp-ups</code> with the <code class="literal">hpe_epdu</code> mapping on a PDU with multiple
+  phases, check monitoring rules that read <code class="literal">input.L1.load</code>. That variable
+  could previously contain a reading from L2 or L3. Use <code class="literal">input.L2.load</code> and
+  <code class="literal">input.L3.load</code> to monitor those phases. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3900" target="_top">PR #3900</a>]
+</li><li class="listitem">
 If you use <code class="literal">snmp-ups</code> with the <code class="literal">huawei</code> mapping, remove any extra factor
-  of 1000 applied to per-phase output power readings to obtain watts or
-  volt-amperes. The driver now reports those units directly. On three-phase
+  of 1000 applied to per-phase output power readings to obtain Watts or
+  Volt-Amperes. The driver now reports those units directly. On three-phase
   systems, check any dashboards or alerts that used <code class="literal">output.L1.realpower</code>
   or <code class="literal">output.L2.powerfactor</code> for phase C. Use <code class="literal">output.L3.realpower</code> and
   <code class="literal">output.L3.powerfactor</code> for that phase. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3863" target="_top">PR #3863</a>]
+</li><li class="listitem">
+With the <code class="literal">huawei</code> SNMP mapping, dashboards can now use <code class="literal">input.phases</code>
+  and <code class="literal">output.phases</code> on systems with different numbers of input and output
+  phases. Restart the driver after changing phase configuration on the UPS.
+  The driver still assumes three phases for a direction when neither
+  Huawei nor the standard UPS MIB provides its phase count. Monitoring
+  should allow for missing battery runtime, phase B and C output voltage,
+  current and load, and bypass voltage when the agent reports these
+  readings as unavailable. A measured zero is still reported. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3898" target="_top">PR #3898</a>]
+</li><li class="listitem">
+With the <code class="literal">snmp-ups</code> mappings <code class="literal">huawei</code> and <code class="literal">cpqpower</code>, a UPS that supplies
+  the standard UPS-MIB battery status can now report <code class="literal">OB LB</code> and trigger
+  the normal <code class="literal">upsmon</code> low-battery shutdown policy. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3889" target="_top">PR #3889</a>]
+</li><li class="listitem">
+With the <code class="literal">snmp-ups</code> Socomec <code class="literal">netvision</code> mapping, <code class="literal">input.voltage</code>
+  and the three-phase <code class="literal">input.L1-N.voltage</code>, <code class="literal">input.L2-N.voltage</code> and
+  <code class="literal">input.L3-N.voltage</code> now carry the present reading. A low-voltage
+  alert using these variables can clear when voltage recovers, before
+  the previous one-minute minimum would have cleared. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3884" target="_top">PR #3884</a>]
+</li><li class="listitem">
+If a dashboard or alert swaps the two outlet power readings from the
+  <code class="literal">snmp-ups</code> <code class="literal">raritan-px2</code> mapping, remove that workaround. Use the
+  <code class="literal">outlet.N.realpower</code> for Watts and <code class="literal">outlet.N.power</code> for Volt-Amperes.
+  [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3883" target="_top">PR #3883</a>]
+</li><li class="listitem">
+On APC automatic transfer switches using the <code class="literal">apc_ats</code> SNMP mapping,
+  update clients that read <code class="literal">outlet.group.N.realpower</code> to actually use
+  <code class="literal">outlet.group.N.power</code> for bank apparent power in VA. Existing samples
+  from the old variable also represent VA. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3902" target="_top">PR #3902</a>]
 </li><li class="listitem">
 Deployments using <code class="literal">usbhid-ups</code> with a Minuteman UPS which reports USB ID
   <code class="literal">05dd:a0a0</code> and has <code class="literal">productid</code> set in <code class="literal">ups.conf</code> used to get the
@@ -191,6 +274,10 @@ Deployments using <code class="literal">usbhid-ups</code> with a Minuteman UPS w
   this device’s voltage and frequency readings, now handles it in all
   cases, so the set of published variables changes somewhat (for example
   <code class="literal">input.source</code> is no longer reported). [<a class="ulink" href="https://github.com/networkupstools/nut/issues/1852" target="_top">issue #1852</a>, <a class="ulink" href="https://github.com/networkupstools/nut/pull/3764" target="_top">PR #3764</a>]
+</li><li class="listitem">
+With the <code class="literal">snmp-ups</code> mapping <code class="literal">delta_ups</code>, a UPS on battery that reports low
+  or depleted capacity can now trigger the normal <code class="literal">upsmon</code> low-battery
+  shutdown policy. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3888" target="_top">PR #3888</a>]
 </li><li class="listitem">
 The <code class="literal">huawei-ups2000</code> driver fixed two serious problems that affected all
   previous NUT versions. All <code class="literal">huawei-ups2000</code> users are strongly recommended
@@ -1180,4 +1267,4 @@ The newapc driver has been renamed to apcsmart.  If you previously
   used newapc, make sure you delete the old binary and fix your
   ups.conf.  Otherwise, you may run the old driver from 1.4.
 </li></ul></div></div><div class="section"><div class="titlepage"><div><div><h3 class="title"><a id="_file_trimmed_here_on_changes_from_1_2_2_to_1_4_0"></a>3.31. File trimmed here on changes from 1.2.2 to 1.4.0</h3></div></div></div><p>For information before this point, start with version 2.4.1 and work back.</p></div></div><div xmlns="" class="navfooter nut_footer"><hr />
-		Last updated 2026-12-08 12:27:57 -- Network UPS Tools 2.8.5.1959</div><script xmlns="" type="text/javascript">anchors.add();</script><div class="navfooter"><hr /><table width="100%" summary="Navigation footer"><tr><td width="40%" align="left"><a accesskey="p" href="NUT_Release_Notes.html">Prev</a> </td><td width="20%" align="center"> </td><td width="40%" align="right"> <a accesskey="n" href="Project_History.html">Next</a></td></tr><tr><td width="40%" align="left" valign="top"> </td><td width="20%" align="center"><a accesskey="h" href="index.html">Home</a></td><td width="40%" align="right" valign="top"> </td></tr></table></div></body></html>
+		Last updated 2026-12-08 17:47:43 -- Network UPS Tools 2.8.5.2105</div><script xmlns="" type="text/javascript">anchors.add();</script><div class="navfooter"><hr /><table width="100%" summary="Navigation footer"><tr><td width="40%" align="left"><a accesskey="p" href="NUT_Release_Notes.html">Prev</a> </td><td width="20%" align="center"> </td><td width="40%" align="right"> <a accesskey="n" href="Project_History.html">Next</a></td></tr><tr><td width="40%" align="left" valign="top"> </td><td width="20%" align="center"><a accesskey="h" href="index.html">Home</a></td><td width="40%" align="right" valign="top"> </td></tr></table></div></body></html>

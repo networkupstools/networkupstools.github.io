@@ -75,6 +75,11 @@ PyNUT: <code class="literal">GetUPSCommands()</code> now requests command descri
 </li><li class="listitem">
 <code class="literal">nut-scanner</code> tool updates:
 </li></ul></div></li><li class="listitem">
+Balance concurrency permits and worker ownership during SNMP, IPMI,
+        NUT and XML/HTTP scans, including disabled protocol limits and failed
+        thread creation. Keep NUT authentication data alive until the scan
+        worker has finished. [<a class="ulink" href="https://github.com/networkupstools/nut/issues/1166" target="_top">issue #1166</a>]
+</li><li class="listitem">
 Mutexes used in parallelized scans were not properly released on
         failure code paths (impacts likely all 2.8.x until now). [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3551" target="_top">PR #3551</a>]
 </li><li class="listitem">
@@ -1123,7 +1128,7 @@ Added the <code class="literal">microdowell-hid</code> subdriver for the MicroDo
       usages were mapped to <code class="literal">ups.power</code>, which <code class="literal">docs/nut-names.txt</code> defines as
       apparent power (VA) rather than real power (W); and on the tested
       SMART1500LCD the firmware declares its <code class="literal">ActivePower</code> item with the HID PDC
-      unit for watts/VA (<code class="literal">0x0000D121</code>) while leaving the Unit Exponent at 0, so
+      unit for Watts/VA (<code class="literal">0x0000D121</code>) while leaving the Unit Exponent at 0, so
       <code class="literal">get_unit_expo()</code> applied a factor of 1e-7 and a genuine 520 W reading
       arrived as 5.2e-05, which the <code class="literal">%.1f</code> format then rendered as <code class="literal">0.0</code>.
       Both <code class="literal">ActivePower</code> usages now map to <code class="literal">ups.realpower</code>, matching the
@@ -1146,7 +1151,7 @@ Added the <code class="literal">microdowell-hid</code> subdriver for the MicroDo
       reports were masked to 8 bits, and the values are sent as tenths but
       declare a Unit Exponent of 1. The fix widens those Logical Maximums to
       the field size and sets the Unit Exponents which mean tenths (6 for
-      volts, -1 for hertz and amperes). The <code class="literal">delta_ups-hid</code> subdriver now
+      Volts, -1 for Hertz and Amperes). The <code class="literal">delta_ups-hid</code> subdriver now
       leaves <code class="literal">05dd:a0a0</code> to <code class="literal">tripplite-hid</code> even when the <code class="literal">productid</code> option
       is set; it used to claim the device then, without these fixes.
       Verified on a Minuteman Entrust ETR1500LCD, which now reports 122.3 V
@@ -1220,10 +1225,41 @@ Added the <code class="literal">ugreen-hid</code> subdriver for the Ugreen US200
 </li></ul></div></li><li class="listitem"><p class="simpara">
 <code class="literal">snmp-ups</code> driver updates:
 </p><div class="itemizedlist"><ul class="itemizedlist" style="list-style-type: circle; "><li class="listitem">
+The <code class="literal">vertiv</code>, <code class="literal">mge</code> and <code class="literal">cpqpower</code> mappings no longer write to UPS
+      output controls when applying <code class="literal">ondelay</code> or <code class="literal">offdelay</code> at driver startup.
+      [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3881" target="_top">PR #3881</a>]
+</li><li class="listitem">
+The <code class="literal">cyberpower</code> subdriver now sends <code class="literal">shutdown.stayoff</code> to the
+      graceful turn-off control. It previously sent an unsupported value
+      to the turn-on control. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3890" target="_top">PR #3890</a>]
+</li><li class="listitem">
+The <code class="literal">hpe_epdu</code> subdriver now reports the input load for each phase
+      under its own name and reads L3 current alarms from the L3 threshold
+      status. Previously, an L2 current alarm could be reported twice and
+      an L3 current alarm could be missed. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3900" target="_top">PR #3900</a>]
+</li><li class="listitem">
 The <code class="literal">huawei</code> subdriver now reports output real power and power factor
-      separately for each phase. It reports real power in watts and apparent
-      power in volt-amperes. Unavailable phase power readings are omitted.
+      separately for each phase. It reports real power in Watts and apparent
+      power in Volt-Amperes. Unavailable phase power readings are omitted.
       [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3863" target="_top">PR #3863</a>]
+</li><li class="listitem">
+The <code class="literal">raritan-px2</code> subdriver now reports outlet active power (Watts)
+      as <code class="literal">outlet.N.realpower</code> and apparent power (Volt-Amperes) as
+      <code class="literal">outlet.N.power</code>. Earlier versions exchanged these readings. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3883" target="_top">PR #3883</a>]
+</li><li class="listitem">
+The <code class="literal">eaton_pw_nm2</code> and <code class="literal">eaton_pxg_ups</code> subdrivers now report whole-UPS
+      apparent power in VA and real power in Watts from the XUPS output totals.
+      This corrects the first-phase reading reported in [<a class="ulink" href="https://github.com/networkupstools/nut/issues/2372" target="_top">issue #2372</a>]. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3895" target="_top">PR #3895</a>]
+</li><li class="listitem">
+Corrected the Huawei 240, 250, 280, and 300 kVA output ratings.
+      The <code class="literal">huawei</code> subdriver previously reported ten times the rated apparent
+      power in <code class="literal">output.power.nominal</code>. A 10 kVA UPS2000 returned Gauge32
+      for the capacity. The driver now omits any rating sent with a type
+      other than INTEGER, including valid codes sent as Gauge32. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3896" target="_top">PR #3896</a>]
+</li><li class="listitem">
+The <code class="literal">huawei</code> subdriver now reads input and output phase counts
+      independently. It omits unavailable battery runtime, phase B and C
+      output voltage, current and load, and bypass voltage. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3898" target="_top">PR #3898</a>]
 </li><li class="listitem">
 Corrected the IETF fallback warning so it is emitted for automatic
       IETF selection rather than vendor-specific mappings. [<a class="ulink" href="https://github.com/networkupstools/nut/issues/3585" target="_top">issue #3585</a>, <a class="ulink" href="https://github.com/networkupstools/nut/pull/3767" target="_top">PR #3767</a>]
@@ -1233,8 +1269,25 @@ Fixed a NULL pointer dereference when setting exact outlet mappings
       of exact server-side outlet variables and commands. [<a class="ulink" href="https://github.com/networkupstools/nut/issues/3360" target="_top">issue #3360</a>,
       <a class="ulink" href="https://github.com/networkupstools/nut/pull/3610" target="_top">PR #3610</a>]
 </li><li class="listitem">
+The <code class="literal">apcc</code> subdriver now reads and sets <code class="literal">ups.delay.start</code> and
+      <code class="literal">ups.delay.shutdown</code> in seconds. A 60-second delay was previously
+      reported as 180 seconds, and setting 60 seconds requested only
+      20 seconds from the UPS. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3882" target="_top">PR #3882</a>]
+</li><li class="listitem">
+The <code class="literal">apcc</code> subdriver now reports <code class="literal">BYPASS</code> in <code class="literal">ups.status</code> when the
+      UPS enters software bypass. It previously reported <code class="literal">OFF</code> for both
+      software bypass and the separate output-off state. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3892" target="_top">PR #3892</a>]
+</li><li class="listitem">
 <code class="literal">apc</code> subdriver: exposed <code class="literal">ambient.temperature</code> from universal I/O
       sensors used with APC Network Management Card 3. [<a class="ulink" href="https://github.com/networkupstools/nut/issues/3250" target="_top">issue #3250</a>, <a class="ulink" href="https://github.com/networkupstools/nut/pull/3605" target="_top">PR #3605</a>]
+</li><li class="listitem">
+The Socomec <code class="literal">netvision</code> subdriver now reports the present input voltage
+      for each line on single-phase and three-phase units. Earlier versions
+      reported the lowest voltage seen in the preceding minute. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3884" target="_top">PR #3884</a>]
+</li><li class="listitem">
+The <code class="literal">eaton_pw_nm2</code> subdriver now reports online status (<code class="literal">OL</code>) when
+      the UPS is operating in Energy Saver System mode. Maintenance bypass
+      continues to report <code class="literal">BYPASS</code>. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3885" target="_top">PR #3885</a>]
 </li><li class="listitem">
 Extended the XPPC-MIB subdriver (enterprise 935) to expose
       <code class="literal">battery.runtime</code>, <code class="literal">battery.voltage</code>, <code class="literal">input.frequency</code>,
@@ -1248,9 +1301,22 @@ Extended the XPPC-MIB subdriver (enterprise 935) to expose
       <code class="literal">realpower.nominal</code> as a specification in <code class="literal">docs/nut-names.txt</code>.
       [<a class="ulink" href="https://github.com/networkupstools/nut/issues/3718" target="_top">issue #3718</a>]
 </li><li class="listitem">
+<code class="literal">mge</code> subdriver: <code class="literal">input.voltage</code> and <code class="literal">input.frequency</code> are now also
+      read from the instance with a trailing <code class="literal">.0</code>, which some agents publish
+      for the single input line instead of the instance that the MIB defines.
+      An Eaton 9SX 5000i whose agent reports "Network Management Card V6.00"
+      does so, and reported no input voltage or frequency. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3874" target="_top">PR #3874</a>]
+</li><li class="listitem">
+The <code class="literal">delta_ups</code> subdriver now reports low battery (<code class="literal">LB</code>) when the UPS
+      reports low or depleted capacity in its battery status. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3888" target="_top">PR #3888</a>]
+</li><li class="listitem">
 Mapped <code class="literal">standby(8)</code> from XPPC output status to <code class="literal">OL</code> rather than <code class="literal">OFF</code>,
       because line-interactive devices use it for inverter standby while their
       UPS output remains online on utility power. [<a class="ulink" href="https://github.com/networkupstools/nut/issues/3512" target="_top">issue #3512</a>, <a class="ulink" href="https://github.com/networkupstools/nut/pull/3600" target="_top">PR #3600</a>]
+</li><li class="listitem">
+The <code class="literal">huawei</code> and <code class="literal">cpqpower</code> subdrivers now report low battery (<code class="literal">LB</code>)
+      when the optional standard UPS-MIB battery status is low or depleted.
+      [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3889" target="_top">PR #3889</a>]
 </li><li class="listitem">
 Introduced <code class="literal">voltronic</code> subdriver for Voltronic enterprise 43943 UPSes,
       developed and tested against a PowerShield Centurion RT 1000VA
@@ -1261,6 +1327,16 @@ Introduced <code class="literal">voltronic</code> subdriver for Voltronic enterp
       from the APC ATS output phase table, which also provides
       <code class="literal">output.voltage</code> on models without the output bank table, such as
       the AP4452A. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3673" target="_top">PR #3673</a>]
+</li><li class="listitem">
+<code class="literal">eaton_pw_nm2</code> subdriver: <code class="literal">input.bypass.voltage</code> is now also read from
+      <code class="literal">xupsBypassVoltage.1</code>, the only instance that Eaton 9SX units with
+      network card firmware 1.7.5 and 2.1.2 answer, and <code class="literal">input.transfer.low</code>
+      and <code class="literal">input.transfer.high</code> are read from the UPS-MIB transfer points
+      that Gigabit Network Card 3 publishes. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3873" target="_top">PR #3873</a>]
+</li><li class="listitem">
+The APC ATS now reports bank apparent power in <code class="literal">outlet.group.N.power</code>
+      (VA). The <code class="literal">apc_ats</code> mapping skips unsupported input voltage, input and
+      output frequency, and bank voltage readings. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3902" target="_top">PR #3902</a>]
 </li></ul></div></li><li class="listitem"><p class="simpara">
 <code class="literal">upsdrvctl</code> tool updates:
 </p><div class="itemizedlist"><ul class="itemizedlist" style="list-style-type: circle; "><li class="listitem">
@@ -1420,6 +1496,17 @@ The Perl <code class="literal">UPS::Nut</code> module now decodes quoted values 
       Command descriptions now accept the server’s <code class="literal">CMDDESC</code> response.
       [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3634" target="_top">PR #3634</a>]
 </li><li class="listitem">
+The <code class="literal">upscli_authenticate()</code> method of the classic C <code class="literal">libupsclient</code>
+      library (used by <code class="literal">upsmon</code>, <code class="literal">upscmd</code>, <code class="literal">upsrw</code> and other C clients) now
+      escapes the username and password it sends to <code class="literal">upsd</code>, and quotes them
+      if they contain white space or an equals sign, so that credentials with
+      a hash, white space, an equals sign, a backslash or double quotes can
+      log in (they were truncated or altered on the way before). Ordinary
+      credentials are sent as before.
+      Credentials which would not fit the network buffer once encoded are
+      now refused by the client, instead of being silently truncated.
+      [<a class="ulink" href="https://github.com/networkupstools/nut/issues/3721" target="_top">issue #3721</a>, <a class="ulink" href="https://github.com/networkupstools/nut/pull/3734" target="_top">PR #3734</a>]
+</li><li class="listitem">
 Complete support for actions documented in <code class="literal">docs/net-protocol.txt</code>
       was implemented in C++, Python and PERL bindings in-tree, and for Java
       in <a class="ulink" href="https://github.com/networkupstools/jNut" target="_top">jNut</a> nearby. Among
@@ -1465,6 +1552,11 @@ The <code class="literal">libupsclient</code> © and <code class="literal">libnu
 Introduced support for "authconf" files to store and convey NUT client
       authentication details. [<a class="ulink" href="https://github.com/networkupstools/nut/issues/3329" target="_top">issue #3329</a>]
 </li><li class="listitem">
+OpenSSL certificate verification no longer clears unrelated errors
+      when a subject alternative name matches on builds without
+      <code class="literal">X509_V_ERR_HOSTNAME_MISMATCH</code>. Expired and not-yet-valid certificates
+      are now rejected when verification is enabled. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3768" target="_top">PR #3768</a>]
+</li><li class="listitem">
 Added C/C++ client support for multiple independent OpenSSL contexts
       in the same process, or using multiple NSS client certificates with
       its single context, for ability to connect to NUT data servers managed
@@ -1489,6 +1581,10 @@ Flush standard output and error buffers before handling clean exit
 </li></ul></div></li><li class="listitem"><p class="simpara">
 <code class="literal">upsimage.cgi</code> client updates:
 </p><div class="itemizedlist"><ul class="itemizedlist" style="list-style-type: circle; "><li class="listitem">
+Output voltage gauges no longer use the input transfer thresholds.
+      This corrects the scale for UPSes with different input and output
+      voltages, using the existing output voltage fallback instead. [<a class="ulink" href="https://github.com/networkupstools/nut/issues/3845" target="_top">issue #3845</a>]
+</li><li class="listitem">
 Adjust scaling for small (single-digit) value ranges to avoid division
       by zero and not rendering anything. [<a class="ulink" href="https://github.com/networkupstools/nut/issues/3469" target="_top">issue #3469</a>]
 </li></ul></div></li><li class="listitem"><p class="simpara">
@@ -1577,7 +1673,14 @@ Fixed both Python 2 and 3 variants to handle automatic client reconnection
       (e.g. after system suspend/resume, network interruption, or NUT server
       restart). [<a class="ulink" href="https://github.com/networkupstools/nut/issues/3509" target="_top">issue #3509</a>, <a class="ulink" href="https://github.com/networkupstools/nut/pull/3523" target="_top">PR #3523</a>]
 </li><li class="listitem">
+The Qt5 and Qt6 clients now keep retrying if the server or UPS is still
+      unavailable after the first reconnect attempt. Disconnect cancels a
+      pending retry. [<a class="ulink" href="https://github.com/networkupstools/nut/issues/3912" target="_top">issue #3912</a>] [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3915" target="_top">PR #3915</a>]
+</li><li class="listitem">
 Fixed wrong lookup into UI widgets which broke reconnection. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3616" target="_top">PR #3616</a>]
+</li><li class="listitem">
+Fixed the Python 2/GTK2 monitor to keep retrying after a failed
+      reconnect until the UPS returns or the user clicks Disconnect. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3917" target="_top">PR #3917</a>]
 </li><li class="listitem">
 Fixed some issues with Qt6 startup and desktop file integration. [<a class="ulink" href="https://github.com/networkupstools/nut/issues/3624" target="_top">#3624</a>]
 </li><li class="listitem">
@@ -1770,9 +1873,6 @@ Corrected documentation cross-references and exact variable, option,
 </li></ul></div></li><li class="listitem"><p class="simpara">
 Recipes, CI and helper script updates not classified above:
 </p><div class="itemizedlist"><ul class="itemizedlist" style="list-style-type: circle; "><li class="listitem">
-Out-of-tree USB builds now find the udev rules template in the source
-      tree and install the rules when the udev directory is detected. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3865" target="_top">PR #3865</a>]
-</li><li class="listitem">
 Introduced <code class="literal">AGENTS.md</code> for AI agents to help in a consistent manner with
       minimal friction. [<a class="ulink" href="https://github.com/networkupstools/nut/issues/3608" target="_top">#3608</a>]
 </li><li class="listitem">
@@ -1789,6 +1889,10 @@ Introduced <code class="literal">ci_build.sh</code> settings and respective CI w
       which are size-limited to some 8 characters.
       [issues <a class="ulink" href="https://github.com/networkupstools/nut/issues/3108" target="_top">#3108</a>, <a class="ulink" href="https://github.com/networkupstools/nut/issues/3390" target="_top">#3390</a>, <a class="ulink" href="https://github.com/networkupstools/nut/issues/1711" target="_top">#1711</a>, <a class="ulink" href="https://github.com/networkupstools/nut/issues/3526" target="_top">#3526</a>, <a class="ulink" href="https://github.com/networkupstools/nut/pull/3109" target="_top">PR #3109</a>]
 </li><li class="listitem">
+NIT now checks rejection of expired and not-yet-valid certificates with
+      verified TLS, including client certificates when required by the server,
+      without changing the system clock. [<a class="ulink" href="https://github.com/networkupstools/nut/issues/3427" target="_top">issue #3427</a>, <a class="ulink" href="https://github.com/networkupstools/nut/pull/3768" target="_top">PR #3768</a>]
+</li><li class="listitem">
 Introduced <code class="literal">tools/asciidoc-github-links.pl</code> to simplify <code class="literal">docs/Makefile.am</code>
       generation of <code class="literal">*.adoc-parsed</code> files with substituted GitHub links, and to
       allow that logic to be executed separately from <code class="literal">make</code> and potentially be
@@ -1797,6 +1901,9 @@ Introduced <code class="literal">tools/asciidoc-github-links.pl</code> to simpli
       [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3594" target="_top">PR #3594</a>, <a class="ulink" href="https://github.com/networkupstools/nut/issues/1953" target="_top">issue #1953</a>]
 </li><li class="listitem">
 Rearranged the GHA job to prepare Dist and Docs Tarballs. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3460" target="_top">PR #3460</a>]
+</li><li class="listitem">
+Out-of-tree USB builds now find the udev rules template in the source
+      tree and install the rules when the udev directory is detected. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3865" target="_top">PR #3865</a>]
 </li><li class="listitem">
 Updated <code class="literal">scripts/Windows/dllldd.sh</code> helper script to better detect DLL
       names not exposed with dynamic linking metadata (e.g. some Mozilla NSS
@@ -1986,6 +2093,14 @@ NIT (<code class="literal">tests/NIT/nit.sh</code>) now stops a <code class="lit
       fails that test case, so the rest of NIT still runs. Each <code class="literal">cppnit</code> run
       normally takes a few seconds; one seen hanging on OpenBSD 8.0 would
       otherwise have held the CI job until its own timeout. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3816" target="_top">PR #3816</a>]
+</li><li class="listitem">
+In <code class="literal">configure</code> script, added an option <code class="literal">--enable-configure-core-dump</code>
+      to actively manage the <code class="literal">ulimit -c</code> setting (as much as it is implemented
+      and permitted by the current OS) for the script itself and its descendant
+      processes. Previous lack of intrusion into this area is <code class="literal">auto</code>, but the
+      new default is <code class="literal">no</code> to try imposing a zero-sized limit for avoiding the
+      system disk space pollution (especially on long-running CI build agents)
+      by core files nobody would investigate anyway. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3921" target="_top">PR #3921</a>]
 </li></ul></div></li></ul></div></div><div class="section"><div class="titlepage"><div><div><h3 class="title"><a id="_release_notes_for_nut_2_8_5_what_8217_s_new_since_2_8_4"></a>2.2. Release notes for NUT 2.8.5 - what’s new since 2.8.4</h3></div></div></div><p><a class="ulink" href="https://github.com/networkupstools/nut/milestone/12" target="_top">https://github.com/networkupstools/nut/milestone/12</a></p><div class="itemizedlist"><ul class="itemizedlist" style="list-style-type: disc; "><li class="listitem"><p class="simpara">
 common code:
 </p><div class="itemizedlist"><ul class="itemizedlist" style="list-style-type: circle; "><li class="listitem">
@@ -7205,4 +7320,4 @@ configure now picks up the right flags for gd automatically if gd
 Shutdowns on FreeBSD using the genericups driver should work again.
    [Petri Riihikallio]
 </li></ul></div></div><div class="section"><div class="titlepage"><div><div><h3 class="title"><a id="_historic_releases"></a>2.34. Historic releases</h3></div></div></div><p>More ancient history is not covered in detail here.</p><p>You can see <a class="ulink" href="docs/history.txt" target="_top">docs/history.txt</a> for more details.</p></div></div><div xmlns="" class="navfooter nut_footer"><hr />
-		Last updated 2026-12-08 12:27:57 -- Network UPS Tools 2.8.5.1959</div><script xmlns="" type="text/javascript">anchors.add();</script><div class="navfooter"><hr /><table width="100%" summary="Navigation footer"><tr><td width="40%" align="left"><a accesskey="p" href="_introduction.html">Prev</a> </td><td width="20%" align="center"> </td><td width="40%" align="right"> <a accesskey="n" href="NUT_Upgrading_Notes.html">Next</a></td></tr><tr><td width="40%" align="left" valign="top"> </td><td width="20%" align="center"><a accesskey="h" href="index.html">Home</a></td><td width="40%" align="right" valign="top"> </td></tr></table></div></body></html>
+		Last updated 2026-12-08 17:47:43 -- Network UPS Tools 2.8.5.2105</div><script xmlns="" type="text/javascript">anchors.add();</script><div class="navfooter"><hr /><table width="100%" summary="Navigation footer"><tr><td width="40%" align="left"><a accesskey="p" href="_introduction.html">Prev</a> </td><td width="20%" align="center"> </td><td width="40%" align="right"> <a accesskey="n" href="NUT_Upgrading_Notes.html">Next</a></td></tr><tr><td width="40%" align="left" valign="top"> </td><td width="20%" align="center"><a accesskey="h" href="index.html">Home</a></td><td width="40%" align="right" valign="top"> </td></tr></table></div></body></html>

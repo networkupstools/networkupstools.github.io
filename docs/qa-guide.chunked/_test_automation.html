@@ -138,7 +138,20 @@ The test runs disposable loopback endpoints and checks failed refreshes,
 incomplete variable lists, repeated recovery, strict and relaxed startup,
 and unaffected dummy modes through the real driver, server and client.
 It does not use hardware or send power commands. Temporary runtime and log
-directories are printed when the test starts.</p></div><div class="section"><div class="titlepage"><div><div><h4 class="title"><a id="_caching_2"></a>Caching!</h4></div></div></div><p>Like the <code class="literal">ci_build.sh</code>, <code class="literal">nit.sh</code> can make use of a persistent cache directory
+directories are printed when the test starts.</p></div><div class="section"><div class="titlepage"><div><div><h4 class="title"><a id="_certificate_validity"></a>Certificate validity</h4></div></div></div><p>The default NIT suite checks certificate validity when both binaries support
+TLS and the signing material is available. To run this group alone after
+building the NIT prerequisites:</p><pre class="screen">:; make check-NIT NIT_CASE=testgroup_sandbox_certificate_validity WITH_SSL_TESTS=required</pre><p>The tests re-sign the existing NIT certificate requests with explicit valid,
+expired and future validity intervals. All variants for a role share
+their keys, CA, names and request extensions; the system clock is unchanged. Each query uses a new <code class="literal">upsc</code>
+process with <code class="literal">FORCESSL</code> and <code class="literal">CERTVERIFY</code> enabled. A valid certificate must
+succeed; expired and future certificates must fail with a date-related
+verification diagnostic. With client certificate validation enabled, the
+server must also reject missing, expired and future client certificates.
+NSS reports the same expiry diagnostic for both invalid date directions.</p><p>Fixture signing requires the <code class="literal">openssl</code> command and the NIT CA private key
+and certificate requests, including for NSS builds. NSS generation can export
+the CA key when <code class="literal">pk12util</code> and <code class="literal">openssl</code> are available. The variants are made
+in the disposable sandbox, outside the certificate cache. When either endpoint lacks TLS, this group is skipped. Missing signing
+material skips it in best-effort mode and fails it when TLS tests are required.</p></div><div class="section"><div class="titlepage"><div><div><h4 class="title"><a id="_caching_2"></a>Caching!</h4></div></div></div><p>Like the <code class="literal">ci_build.sh</code>, <code class="literal">nit.sh</code> can make use of a persistent cache directory
 to store generated certificates and speed up repetitive runs of the <code class="literal">configure</code>
 script on developer or CI farm machines when the script sources remain the same.</p><p>They can be stored outside of the build area(s), under <code class="literal">${CI_CACHE_NUT_BASEDIR}</code>
 (default: <code class="literal">${HOME}/.cache/nut-ci</code>) if <code class="literal">DO_USE_NUTCI_CACHE=yes</code> as provided by
@@ -149,4 +162,4 @@ script, an <code class="literal">export DO_CLEAN_NUTCI_CACHE_BEFORE=yes</code> (
 <code class="literal">NIT_CERT_*</code> subdirectories and stale lock files under it.
 It would likely be needed from time to time anyway, as there is
 now no automated clean-up of no longer relevant caches.</p></div></div></div><div xmlns="" class="navfooter nut_footer"><hr />
-		Last updated 2026-12-08 12:27:58 -- Network UPS Tools 2.8.5.1959</div><script xmlns="" type="text/javascript">anchors.add();</script><div class="navfooter"><hr /><table width="100%" summary="Navigation footer"><tr><td width="40%" align="left"><a accesskey="p" href="_code_and_recipe_analysis.html">Prev</a> </td><td width="20%" align="center"> </td><td width="40%" align="right"> <a accesskey="n" href="_continuous_integration_nut_ci_farm_technologies.html">Next</a></td></tr><tr><td width="40%" align="left" valign="top"> </td><td width="20%" align="center"><a accesskey="h" href="index.html">Home</a></td><td width="40%" align="right" valign="top"> </td></tr></table></div></body></html>
+		Last updated 2026-12-08 17:47:43 -- Network UPS Tools 2.8.5.2105</div><script xmlns="" type="text/javascript">anchors.add();</script><div class="navfooter"><hr /><table width="100%" summary="Navigation footer"><tr><td width="40%" align="left"><a accesskey="p" href="_code_and_recipe_analysis.html">Prev</a> </td><td width="20%" align="center"> </td><td width="40%" align="right"> <a accesskey="n" href="_continuous_integration_nut_ci_farm_technologies.html">Next</a></td></tr><tr><td width="40%" align="left" valign="top"> </td><td width="20%" align="center"><a accesskey="h" href="index.html">Home</a></td><td width="40%" align="right" valign="top"> </td></tr></table></div></body></html>
