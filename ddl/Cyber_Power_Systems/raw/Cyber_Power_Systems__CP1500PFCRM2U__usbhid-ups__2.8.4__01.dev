@@ -1,0 +1,257 @@
+# DEVICE:URL:VENDOR: https://www.cyberpowersystems.com/product/ups/pfc-sinewave/cp1500pfcrm2u/
+# DEVICE:URL:REPORT: https://github.com/networkupstools/nut/issues/2854#issuecomment-7542853510
+
+# DEVICE:SUPPORT-LEVEL:8
+
+# DEVICE:COMMENT:
+# CyberPower CP1500PFCRM2U: 1500VA/1000W line-interactive, sine-wave, 2U rackmount UPS
+# (PFC Sinewave series). USB ID `0764:0601`, firmware `CR02101B8`, 24 V battery pack.
+#
+# Works with `usbhid-ups` and its "CyberPower HID" subdriver without special options:
+# the VID/PID is already known to the driver and to the packaged udev rules.
+# Monitoring, the battery test and the real on-battery / low-battery / FSD sequence work.
+#
+# Data in this dump comes from NUT 2.8.4 (Ubuntu 26.04 package `2.8.4+really-2`).
+# On 2.8.4 the driver had been running for under an hour when this dump was taken.
+# About an hour after it started, it began logging occasional
+# `nut_libusb_get_report: Input/Output Error` followed by "Reconnecting" (4 episodes in the
+# next 10 minutes). Each recovered within 10-20 s, and `upsd` never reported the data as stale.
+# This is still being investigated, see the REPORT link. The long-term observations below come
+# from about a year on NUT 2.7.4 (Ubuntu 22.04) with the same `ups.conf`, including several
+# real outages that ended in an automatic shutdown on low battery.
+#
+# Notes:
+#
+# * *Polling interval:* with the default `pollinterval` (2 s) the driver data went stale
+#   repeatedly on NUT 2.7.4 (53 "data is stale" events in about 3 days, only 3 of them
+#   recovered by themselves). After setting `pollinterval = 10` there were no stale events
+#   in the following ~12 months. See the REPORT link above. NUT 2.8.4 also defaults
+#   `pollfreq` to 12 for CPS devices (2.7.4 used the generic default of 30) and suggests the
+#   `pollonly` flag. We did not need `pollonly` on 2.7.4; on 2.8.4 it has not been tried yet.
+# * A `libusb_get_string: error sending control message: Broken pipe` message showed up about
+#   2-3 times a day on 2.7.4 and never caused stale data or a reconnect.
+# * During a quick self-test the UPS reports `OL DISCHRG`, then `OL CHRG` (see `ups.status`
+#   comment below). Real outages are reported as `OB`, so `onlinedischarge_onbattery` must
+#   *not* be set for this model.
+# * `battery.runtime` and `ups.test.result` are not good indicators of battery health
+#   (see their comments below).
+# * The writable variables and instant commands were listed but not exercised, except
+#   `test.battery.start.quick`.
+#
+# Dump generated with `tools/nut-ddl-dump.sh` on Wed, 09 Dec 2026; serial numbers replaced with zeros.
+# DEVICE:EOC
+
+# DEVICE:COMMENT-BLOCK:UPSCONF: ups.conf
+# maxretry = 4
+# pollinterval = 10
+# retrydelay = 15
+#
+# [ups]
+# 	driver = "usbhid-ups"
+# 	port = "auto"
+# 	desc = "CyberPower CP1500PFCRM2U"
+# 	vendorid = "0764"
+# 	productid = "0601"
+# 	serial = "000000000000"
+# DEVICE:EOC
+
+# DEVICE:COMMENT-BLOCK:LOGS: Driver startup and self-test messages (NUT 2.8.4)
+# Defaulting 'pollfreq' to 12 for CPS devices
+# You may want to set 'pollonly' flag on CPS devices
+# Listening on socket /run/nut/usbhid-ups-ups
+# instcmd: attempting an operation [test.battery.start.quick] [(null) (1.000000)] which may impact power state on [ups]
+# ups_status_set: seems that UPS [ups] is in OL+DISCHRG state now. Battery charge is currently 97. Is it calibrating (perhaps you want to set 'onlinedischarge_calibration' option)? Note that some UPS models (e.g. CyberPower UT series) emit OL+DISCHRG when in fact offline/on-battery (perhaps you want to set 'onlinedischarge_onbattery' option).
+# DEVICE:EOC
+
+# DEVICE:COMMENT-BLOCK:LSUSB: `lsusb -v -d 0764:0601`
+#
+# Bus 001 Device 002: ID 0764:0601 Cyber Power System, Inc. PR1500LCDRT2U UPS
+# Negotiated speed: Full Speed (12Mbps)
+# Device Descriptor:
+#   bLength                18
+#   bDescriptorType         1
+#   bcdUSB               2.00
+#   bDeviceClass            0 [unknown]
+#   bDeviceSubClass         0 [unknown]
+#   bDeviceProtocol         0
+#   bMaxPacketSize0        64
+#   idVendor           0x0764 Cyber Power System, Inc.
+#   idProduct          0x0601 PR1500LCDRT2U UPS
+#   bcdDevice            2.00
+#   iManufacturer           3 CPS
+#   iProduct                1 CP1500PFCRM2U
+#   iSerial                 2 000000000000
+#   bNumConfigurations      1
+#   Configuration Descriptor:
+#     bLength                 9
+#     bDescriptorType         2
+#     wTotalLength       0x0029
+#     bNumInterfaces          1
+#     bConfigurationValue     1
+#     iConfiguration          0
+#     bmAttributes         0xc0
+#       Self Powered
+#     MaxPower                2mA
+#     Interface Descriptor:
+#       bLength                 9
+#       bDescriptorType         4
+#       bInterfaceNumber        0
+#       bAlternateSetting       0
+#       bNumEndpoints           2
+#       bInterfaceClass         3 Human Interface Device
+#       bInterfaceSubClass      0 [unknown]
+#       bInterfaceProtocol      0
+#       iInterface              0
+#         HID Device Descriptor:
+#           bLength                 9
+#           bDescriptorType        33
+#           bcdHID               1.10
+#           bCountryCode           33 US
+#           bNumDescriptors         1
+#           bDescriptorType        34 Report
+#           wDescriptorLength     726
+#           Report Descriptors:
+#             ** UNAVAILABLE **
+#       Endpoint Descriptor:
+#         bLength                 7
+#         bDescriptorType         5
+#         bEndpointAddress     0x81  EP 1 IN
+#         bmAttributes            3
+#           Transfer Type            Interrupt
+#           Synch Type               None
+#           Usage Type               Data
+#         wMaxPacketSize     0x0040  1x 64 bytes
+#         bInterval              10
+#       Endpoint Descriptor:
+#         bLength                 7
+#         bDescriptorType         5
+#         bEndpointAddress     0x02  EP 2 OUT
+#         bmAttributes            3
+#           Transfer Type            Interrupt
+#           Synch Type               None
+#           Usage Type               Data
+#         wMaxPacketSize     0x0040  1x 64 bytes
+#         bInterval              20
+# Device Status:     0x0000
+#   (Bus Powered)
+# DEVICE:EOC
+
+# :; upsc ups@localhost
+battery.charge: 100
+battery.charge.low: 10
+battery.charge.warning: 20
+battery.mfr.date: CPS
+battery.runtime: 1050
+battery.runtime.low: 300
+battery.status: 100%
+battery.type: PbAcid
+battery.voltage: 27.4
+battery.voltage.nominal: 24
+device.mfr: CPS
+device.model: CP1500PFCRM2U
+device.serial: 000000000000
+device.type: ups
+driver.debug: 0
+driver.flag.allow_killpower: 0
+driver.name: usbhid-ups
+driver.parameter.interrupt_pipe_no_events_tolerance: -1
+driver.parameter.pollfreq: 12
+driver.parameter.pollinterval: 10
+driver.parameter.port: auto
+driver.parameter.productid: 0601
+driver.parameter.serial: 000000000000
+driver.parameter.synchronous: auto
+driver.parameter.vendorid: 0764
+driver.state: quiet
+driver.version: 2.8.4
+driver.version.data: CyberPower HID 0.84
+driver.version.internal: 0.67
+driver.version.usb: libusb-1.0.29 (API: 0x0100010B)
+input.sensitivity: normal
+input.transfer.high: 140
+input.transfer.low: 98
+input.voltage: 122.0
+input.voltage.nominal: 120
+output.voltage: 122.0
+ups.beeper.status: enabled
+ups.delay.shutdown: 60
+ups.delay.start: 120
+ups.firmware: CR02101B8
+ups.load: 40
+ups.mfr: CPS
+ups.model: CP1500PFCRM2U
+ups.power: 401
+ups.power.nominal: 1500
+ups.productid: 0601
+ups.realpower: 400
+ups.realpower.nominal: 1000
+ups.serial: 000000000000
+ups.status: OL
+ups.test.result: Done and passed
+ups.timer.shutdown: -60
+ups.timer.start: -60
+ups.vendorid: 0764
+
+# battery.runtime:COMMENT:
+# Estimated by the UPS, apparently from voltage and load. It is not reliable on a worn battery:
+# this unit reports about 1050 s (17.5 min) at ~40% load (~400 W), yet in real outages it reached
+# low battery after 2-4 minutes. For comparison, CyberPower specifies 10.2 min at half load.
+# battery.runtime:EOC
+
+# battery.mfr.date:COMMENT:
+# Not a date: the device returns the manufacturer string "CPS".
+# battery.mfr.date:EOC
+
+# ups.status:COMMENT:
+# During `test.battery.start.quick` the status goes `OL` -> `OL DISCHRG` (~15 s) -> `OL CHRG`,
+# and the driver logs the "is it calibrating?" hint. On real power loss `upsmon` reported
+# "on battery" and later "battery is low" as expected (NUT 2.7.4 logs).
+# ups.status:EOC
+
+# ups.test.result:COMMENT:
+# After a quick test this reads "Done and passed", even though the battery is clearly worn:
+# at ~390 W the voltage dropped from 26.0 V to 22.5 V within seconds and charge fell 100% -> 92%.
+# ups.test.result:EOC
+
+#RW:battery.charge.low:STRING:10
+#RW:battery.runtime.low:STRING:10
+#RW:input.sensitivity:ENUM:"low"
+#RW:input.sensitivity:ENUM:"normal"
+#RW:input.sensitivity:ENUM:"high"
+#RW:input.transfer.high:STRING:10
+#RW:input.transfer.low:STRING:10
+#RW:ups.delay.shutdown:STRING:10
+#RW:ups.delay.start:STRING:10
+
+# DEVICE:COMMENT-BLOCK: Variables per `upsrw ups@localhost` listing (NUMBER types, not mapped to RW markup)
+# [driver.debug]
+# Current debug verbosity level of the driver program
+# Type: NUMBER
+# Value: 0
+#
+# [driver.flag.allow_killpower]
+# Safety flip-switch to allow the driver daemon to send UPS shutdown command (accessible via driver.killpower)
+# Type: NUMBER
+# Value: 0
+# DEVICE:EOC
+
+#CMD:beeper.disable
+#CMD:beeper.enable
+#CMD:beeper.mute
+#CMD:beeper.off
+#CMD:beeper.on
+#CMD:driver.killpower
+#CMD:driver.reload
+#CMD:driver.reload-or-error
+#CMD:driver.reload-or-exit
+#CMD:load.off
+#CMD:load.off.delay
+#CMD:load.on
+#CMD:load.on.delay
+#CMD:shutdown.default
+#CMD:shutdown.return
+#CMD:shutdown.stayoff
+#CMD:shutdown.stop
+#CMD:test.battery.start.deep
+#CMD:test.battery.start.quick #COMMENT: tested, works (see ups.status and ups.test.result comments)
+#CMD:test.battery.stop
