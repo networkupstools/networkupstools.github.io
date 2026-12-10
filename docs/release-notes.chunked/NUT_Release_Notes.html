@@ -51,6 +51,9 @@ Second-level bullet points listed in this file will now use 4 spaces
 </li><li class="listitem"><p class="simpara">
 Fix fallout of development in NUT v2.8.0 through v2.8.5:
 </p><div class="itemizedlist"><ul class="itemizedlist" style="list-style-type: circle; "><li class="listitem">
+Editing listeners with <code class="literal">nutconf</code> preserves the configured values of
+      <code class="literal">DISABLE_WEAK_SSL</code> and <code class="literal">ALLOW_NOT_ALL_LISTENERS</code> in <code class="literal">upsd.conf</code>. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3849" target="_top">PR #3849</a>]
+</li><li class="listitem">
 <code class="literal">usbhid-ups</code> with <code class="literal">cps-hid</code> (CyberPower/PowerWalker 0764:0501 and
       0764:0601): input and output voltage were truncated to 8 or 9 bits,
       because the report descriptor declared a narrower Logical Maximum than
@@ -64,6 +67,10 @@ Fix fallout of development in NUT v2.8.0 through v2.8.5:
 <code class="literal">libnutconf</code>: character reads from a TCP socket now use the Windows
       socket API, matching string reads. Previously they failed with a bad
       file descriptor error on Windows. [<a class="ulink" href="https://github.com/networkupstools/nut/issues/2293" target="_top">issue #2293</a>]
+</li><li class="listitem">
+Editing <code class="literal">upsmon.conf</code> with <code class="literal">nutconf</code> preserves primary and secondary
+      monitor roles, including entries using the legacy names <code class="literal">master</code>
+      and <code class="literal">slave</code>. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3851" target="_top">PR #3851</a>]
 </li><li class="listitem">
 Now <code class="literal">upssched -l</code> preserves timer expiry timestamps beyond January 2038
       on systems with 64-bit <code class="literal">time_t</code> and 32-bit <code class="literal">long</code>. [<a class="ulink" href="https://github.com/networkupstools/nut/issues/3096" target="_top">issue #3096</a>, <a class="ulink" href="https://github.com/networkupstools/nut/pull/3669" target="_top">PR #3669</a>]
@@ -1661,6 +1668,11 @@ Rewrote the WIN32 code path to spawn the timer daemon. [<a class="ulink" href="h
 </li></ul></div></li><li class="listitem"><p class="simpara">
 <code class="literal">NUT-Monitor</code> Python GUI client:
 </p><div class="itemizedlist"><ul class="itemizedlist" style="list-style-type: circle; "><li class="listitem">
+Fixed password handling when selecting a saved favorite or starting with
+      <code class="literal">-F</code>. Saving another favorite now keeps existing passwords base64-encoded.
+      Trailing line endings are removed while spaces and tabs are preserved.
+      [<a class="ulink" href="https://github.com/networkupstools/nut/issues/3732" target="_top">issue #3732</a>, <a class="ulink" href="https://github.com/networkupstools/nut/pull/3848" target="_top">PR #3848</a>]
+</li><li class="listitem">
 The PyQt5 and PyQt6 <code class="literal">NUT-Monitor</code> commands now share one Python 3
       implementation. The dispatcher accepts <code class="literal">NUT_MONITOR_QT=5</code> or
       <code class="literal">NUT_MONITOR_QT=6</code> to require a particular backend. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3596" target="_top">PR #3596</a>]
@@ -1691,6 +1703,9 @@ Fixed TAB/SHIFT-TAB focus change order through login page. [<a class="ulink" hre
 </li><li class="listitem">
 Updated formal version of all three client variants to <code class="literal">2.1.0</code>. [<a class="ulink" href="https://github.com/networkupstools/nut/issues/3514" target="_top">#3514</a>,
       <a class="ulink" href="https://github.com/networkupstools/nut/issues/3509" target="_top">#3509</a>]
+</li><li class="listitem">
+The battery runtime display now shows total hours for runtimes of
+      24 hours or more in the Qt and GTK clients. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3864" target="_top">PR #3864</a>]
 </li></ul></div></li><li class="listitem"><p class="simpara">
 <code class="literal">upssched</code> client/tool updates:
 </p><div class="itemizedlist"><ul class="itemizedlist" style="list-style-type: circle; "><li class="listitem">
@@ -7320,4 +7335,4 @@ configure now picks up the right flags for gd automatically if gd
 Shutdowns on FreeBSD using the genericups driver should work again.
    [Petri Riihikallio]
 </li></ul></div></div><div class="section"><div class="titlepage"><div><div><h3 class="title"><a id="_historic_releases"></a>2.34. Historic releases</h3></div></div></div><p>More ancient history is not covered in detail here.</p><p>You can see <a class="ulink" href="docs/history.txt" target="_top">docs/history.txt</a> for more details.</p></div></div><div xmlns="" class="navfooter nut_footer"><hr />
-		Last updated 2026-12-10 11:27:37 -- Network UPS Tools 2.8.5.2105</div><script xmlns="" type="text/javascript">anchors.add();</script><div class="navfooter"><hr /><table width="100%" summary="Navigation footer"><tr><td width="40%" align="left"><a accesskey="p" href="_introduction.html">Prev</a> </td><td width="20%" align="center"> </td><td width="40%" align="right"> <a accesskey="n" href="NUT_Upgrading_Notes.html">Next</a></td></tr><tr><td width="40%" align="left" valign="top"> </td><td width="20%" align="center"><a accesskey="h" href="index.html">Home</a></td><td width="40%" align="right" valign="top"> </td></tr></table></div></body></html>
+		Last updated 2026-12-10 14:46:36 -- Network UPS Tools 2.8.5.2105</div><script xmlns="" type="text/javascript">anchors.add();</script><div class="navfooter"><hr /><table width="100%" summary="Navigation footer"><tr><td width="40%" align="left"><a accesskey="p" href="_introduction.html">Prev</a> </td><td width="20%" align="center"> </td><td width="40%" align="right"> <a accesskey="n" href="NUT_Upgrading_Notes.html">Next</a></td></tr><tr><td width="40%" align="left" valign="top"> </td><td width="20%" align="center"><a accesskey="h" href="index.html">Home</a></td><td width="40%" align="right" valign="top"> </td></tr></table></div></body></html>
