@@ -1549,6 +1549,29 @@ If invoked the driver will exec also commands that still need testing.
 </div>
 </div>
 <div class="sect2">
+<h3 id="_eb_elettronica_ebk_pro_1_3k">EB ELETTRONICA EBK PRO 1-3K</h3>
+<div class="paragraph"><p>The EB Elettronica EBK PRO 1-3K family uses the dedicated <strong>ebkpro</strong> protocol.
+For RS232 communication, configure <code>protocol = ebkpro</code> and the appropriate
+serial port.</p></div>
+<div class="paragraph"><p>For MEC0003 USB (MegaUSB) communication, configure:</p></div>
+<div class="listingblock">
+<div class="content">
+<pre><code>[ebkpro_usb]
+    driver = nutdrv_qx
+    port = auto
+    vendorid = 0001
+    productid = 0000
+    product = MEC0003
+    protocol = ebkpro
+    subdriver = ebkpro
+    langid_fix = 0x0409
+    noscanlangid</code></pre>
+</div></div>
+<div class="paragraph"><p>The USB VID:PID <code>0001:0000</code> is not unique. Explicit protocol, subdriver
+and device matching options are required to avoid claiming unrelated devices.
+The MEC0003 USB transport also requires the specified language-ID settings.</p></div>
+</div>
+<div class="sect2">
 <h3 id="_serial_interface_only">SERIAL INTERFACE ONLY</h3>
 <div class="dlist"><dl>
 <dt class="hdlist1">
@@ -1796,6 +1819,26 @@ little longer, as the system wakes the driver late (with <code>100</code>, typic
 an answer, the driver logs a hint with a value to try.</p></div>
 </dd>
 <dt class="hdlist1">
+<strong>usb_interrupt_min_gap_us</strong>=<em>microseconds</em>
+</dt>
+<dd>
+<p>
+Optional.  Minimum time from the end of an interrupt transfer which
+delivered data to the start of the next USB control request, for devices
+that do not answer a request sent right after an interrupt report (the
+request times out).  <code>0</code> is off.  Some drivers have a default for devices
+known to need it (the APC subdriver of <code>usbhid-ups</code> uses <code>1000</code> for
+Back-UPS BXnnnnMI models, e.g. BX750MI or BX2200MI); a value set here
+always wins.
+</p>
+<div class="paragraph"><p>An invalid value stops the driver with an error.  Values above 10000
+(10 ms) are capped with a warning.
+<code>upsc</code> shows the value as written in <code>ups.conf</code>.</p></div>
+<div class="paragraph"><p>A request sent at least this long after the interrupt transfer is not
+delayed.  When <code>usb_request_min_gap_us</code> is also in effect, a request waits
+for whichever of the two gaps ends later.</p></div>
+</dd>
+<dt class="hdlist1">
 <strong>LIBUSB_DEBUG =</strong> <em>INTEGER</em>
 </dt>
 <dd>
@@ -1833,7 +1876,7 @@ of the library, see e.g.:</p></div>
 <dd>
 <p>
 Select a USB communication subdriver to use.
-You have a choice between <strong>ablerex</strong>, <strong>armac</strong>, <strong>cypress</strong>, <strong>fabula</strong>, <strong>fuji</strong>, <strong>gtec</strong>, <strong>hunnox</strong>, <strong>ippon</strong>, <strong>krauler</strong>, <strong>omron</strong>, <strong>phoenix</strong>, <strong>phoenixtec</strong>, <strong>richcomm-svc</strong>, <strong>sgs</strong> and <strong>snr</strong>.
+You have a choice between <strong>ablerex</strong>, <strong>armac</strong>, <strong>cypress</strong>, <strong>ebkpro</strong>, <strong>fabula</strong>, <strong>fuji</strong>, <strong>gtec</strong>, <strong>hunnox</strong>, <strong>ippon</strong>, <strong>krauler</strong>, <strong>omron</strong>, <strong>phoenix</strong>, <strong>phoenixtec</strong>, <strong>richcomm-svc</strong>, <strong>sgs</strong> and <strong>snr</strong>.
 </p>
 <div class="paragraph"><p>Run the driver program with the <code>--help</code> option to see the exact list of
 <code>subdriver</code> values it would currently recognize.</p></div>
@@ -1852,7 +1895,7 @@ and <strong>productid</strong> matching parameters.</td>
 </dt>
 <dd>
 <p>
-Apply the language ID workaround to the <strong>krauler</strong> subdriver.
+Apply the language ID workaround to USB subdrivers that require it, including <strong>krauler</strong> and <strong>ebkpro</strong>.
 This is mandatory for some devices to work (LDLC, Dynamix and others).
 You must provide <strong>value</strong> (<code>0x409</code> or <code>0x4095</code>), according to your device entry in NUT hardware compatibility list (HCL).
 </p>
@@ -3083,7 +3126,7 @@ The NUT HCL: <a href="https://www.networkupstools.org/stable-hcl.html">https://w
 <div id="footnotes"><hr /></div>
 <div id="footer">
 <div id="footer-text">
-Last updated 2026-12-15 17:09:54 UTC -- Network UPS Tools 2.8.5.2105
+Last updated 2026-12-16 17:47:40 UTC -- Network UPS Tools 2.8.5.2105
 <script type="text/javascript">anchors.add();</script>
 </div>
 </div>

@@ -1031,6 +1031,26 @@ little longer, as the system wakes the driver late (with <code>100</code>, typic
 an answer, the driver logs a hint with a value to try.</p></div>
 </dd>
 <dt class="hdlist1">
+<strong>usb_interrupt_min_gap_us</strong>=<em>microseconds</em>
+</dt>
+<dd>
+<p>
+Optional.  Minimum time from the end of an interrupt transfer which
+delivered data to the start of the next USB control request, for devices
+that do not answer a request sent right after an interrupt report (the
+request times out).  <code>0</code> is off.  Some drivers have a default for devices
+known to need it (the APC subdriver of <code>usbhid-ups</code> uses <code>1000</code> for
+Back-UPS BXnnnnMI models, e.g. BX750MI or BX2200MI); a value set here
+always wins.
+</p>
+<div class="paragraph"><p>An invalid value stops the driver with an error.  Values above 10000
+(10 ms) are capped with a warning.
+<code>upsc</code> shows the value as written in <code>ups.conf</code>.</p></div>
+<div class="paragraph"><p>A request sent at least this long after the interrupt transfer is not
+delayed.  When <code>usb_request_min_gap_us</code> is also in effect, a request waits
+for whichever of the two gaps ends later.</p></div>
+</dd>
+<dt class="hdlist1">
 <strong>LIBUSB_DEBUG =</strong> <em>INTEGER</em>
 </dt>
 <dd>
@@ -1111,7 +1131,7 @@ Dirk Teurlings &lt;dirk at upexia.nl&gt;
 <div id="footnotes"><hr /></div>
 <div id="footer">
 <div id="footer-text">
-Last updated 2026-12-15 17:09:54 UTC -- Network UPS Tools 2.8.5.2105
+Last updated 2026-12-16 17:47:40 UTC -- Network UPS Tools 2.8.5.2105
 <script type="text/javascript">anchors.add();</script>
 </div>
 </div>

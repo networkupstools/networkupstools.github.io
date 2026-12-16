@@ -73,6 +73,8 @@ as added since 2.6.4. The actual added command was <code class="literal">LIST CL
 as documented in its section below.</p></div><div class="section"><div class="titlepage"><div><div><h3 class="title"><a id="_get"></a>10.4. GET</h3></div></div></div><p>Retrieve a single response from the server.</p><p>Possible sub-commands:</p><div class="section"><div class="titlepage"><div><div><h4 class="title"><a id="_numlogins"></a>NUMLOGINS</h4></div></div></div><p>Form:</p><pre class="literallayout">GET NUMLOGINS &lt;upsname&gt;
 GET NUMLOGINS su700</pre><p>Response:</p><pre class="literallayout">NUMLOGINS &lt;upsname&gt; &lt;value&gt;
 NUMLOGINS su700 1</pre><p><span class="emphasis"><em>&lt;value&gt;</em></span> is the number of clients which have done LOGIN for this UPS.
+The server reports this count even when the driver’s data is stale or
+the driver is disconnected.
 This is used by the upsmon in primary mode to determine how many clients are
 still connected when starting the shutdown process.</p><p>This replaces the old "REQ NUMLOGINS" command.</p><p>See also <code class="literal">LIST CLIENT &lt;upsname&gt;</code> to get the actual list of connected clients.</p></div><div class="section"><div class="titlepage"><div><div><h4 class="title"><a id="_upsdesc"></a>UPSDESC</h4></div></div></div><p>Form:</p><pre class="literallayout">GET UPSDESC &lt;upsname&gt;
 GET UPSDESC su700</pre><p>Response:</p><pre class="literallayout">UPSDESC &lt;upsname&gt; "&lt;description&gt;"
@@ -201,7 +203,12 @@ sure that primary-mode functions like FSD are available if necessary.</p></div><
 granted in upsd.users</p></div><p>upsmon in primary mode is the primary user of this function.  It sets this
 "forced shutdown" flag on any UPS when it plans to power it off.  This is
 done so that secondary systems will know about it and shut down before the
-power disappears.</p><p>Setting this flag makes "FSD" appear in a STATUS request for this UPS.
+power disappears.</p><p>After the server sets this flag, <code class="literal">GET VAR &lt;upsname&gt; ups.status</code> reports
+"FSD" followed by the driver’s status. If the driver is disconnected,
+its data is stale, or its status is missing or empty, the reply contains
+only "FSD". To check driver availability, use <code class="literal">LIST VAR</code>, which still
+requires fresh driver data. In a fresh list, the server prefixes "FSD"
+to <code class="literal">ups.status</code> only if the driver provides that variable.
 Finding "FSD" in a status request should be treated just like a "OB LB".</p><p>It should be noted that FSD is currently a latch — once set, there is
 no way to clear it short of restarting upsd or dropping then re-adding
 it in the ups.conf.  This may cause issues when upsd is running on a
@@ -276,8 +283,8 @@ running, or if it is, the ups.conf is misconfigured.</p></li><li class="listitem
 <span class="emphasis"><em>DATA-STALE</em></span>
 </p><p class="simpara">upsd is connected to the driver for the UPS, but that driver isn’t
 providing regular updates or has specifically marked the data
-as stale.  upsd refuses to provide variables on stale units to avoid
-false readings.</p><p class="simpara">This generally means that the driver is running, but it has lost
+as stale.  upsd withholds driver variables to avoid returning stale readings.
+The server can still report its own forced shutdown flag and login count.</p><p class="simpara">This generally means that the driver is running, but it has lost
 communications with the hardware.  Check the physical connection
 to the equipment.</p></li><li class="listitem"><p class="simpara">
 <span class="emphasis"><em>ALREADY-LOGGED-IN</em></span>
@@ -322,4 +329,4 @@ as a way to delay the primary client proceeding with its shutdown
 and cutting the UPS power until some important secondary clients are
 actually safely "parked".</p></div><div class="section"><div class="titlepage"><div><div><h4 class="title"><a id="_get_collection"></a>Get collection</h4></div></div></div><p>Allow to request only a subtree, which can be a collection, or a sub
 collection.</p></div></div></div><div xmlns="" class="navfooter nut_footer"><hr />
-		Last updated 2026-12-15 17:10:24 -- Network UPS Tools 2.8.5.2105</div><script xmlns="" type="text/javascript">anchors.add();</script><div class="navfooter"><hr /><table width="100%" summary="Navigation footer"><tr><td width="40%" align="left"><a accesskey="p" href="new-clients.html">Prev</a> </td><td width="20%" align="center"> </td><td width="40%" align="right"> <a accesskey="n" href="dev-tools.html">Next</a></td></tr><tr><td width="40%" align="left" valign="top"> </td><td width="20%" align="center"><a accesskey="h" href="index.html">Home</a></td><td width="40%" align="right" valign="top"> </td></tr></table></div></body></html>
+		Last updated 2026-12-16 17:48:21 -- Network UPS Tools 2.8.5.2105</div><script xmlns="" type="text/javascript">anchors.add();</script><div class="navfooter"><hr /><table width="100%" summary="Navigation footer"><tr><td width="40%" align="left"><a accesskey="p" href="new-clients.html">Prev</a> </td><td width="20%" align="center"> </td><td width="40%" align="right"> <a accesskey="n" href="dev-tools.html">Next</a></td></tr><tr><td width="40%" align="left" valign="top"> </td><td width="20%" align="center"><a accesskey="h" href="index.html">Home</a></td><td width="40%" align="right" valign="top"> </td></tr></table></div></body></html>

@@ -107,6 +107,16 @@ If an earlier version of <code class="literal">nutconf</code> edited <code class
   <code class="literal">master</code> or a mixed-case spelling of <code class="literal">primary</code> could have been saved
   as <code class="literal">secondary</code>. Restore the primary role where needed. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3851" target="_top">PR #3851</a>]
 </li><li class="listitem">
+Upgrade <code class="literal">upsd</code> to let existing monitors see a server-requested forced
+  shutdown when the driver disconnects or its data goes stale.
+  While the flag is set, a successful <code class="literal">GET VAR &lt;upsname&gt; ups.status</code>
+  can return <code class="literal">FSD</code> alone. When processing that reply, <code class="literal">upsmon</code> may report
+  <code class="literal">COMMOK</code> or clear a previous driver status such as <code class="literal">BYPASS</code> while the
+  driver is still unavailable. Use <code class="literal">LIST VAR</code> to check whether fresh
+  driver data is available. The server also reports the current
+  login count through <code class="literal">GET NUMLOGINS</code> while the driver is unavailable.
+  [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3935" target="_top">PR #3935</a>]
+</li><li class="listitem">
 Potentially a breaking change for existing deployments with <code class="literal">upsmon</code> and
   <code class="literal">upssched</code> integration: the <code class="literal">CMDSCRIPT</code> and <code class="literal">NOTIFYCMD</code> definitions were
   revised for the first token to mean an exact program name (possibly with
@@ -306,4 +316,4 @@ Manual page name for <code class="literal">generic_gpio_libgpiod</code> driver w
   name (previously the document base file name could have been <code class="literal">generic_gpio</code>).
   This can impact packaging recipes. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3693" target="_top">PR #3693</a>]
 </li></ul></div></div><div xmlns="" class="navfooter nut_footer"><hr />
-		Last updated 2026-12-15 17:10:24 -- Network UPS Tools 2.8.5.2105</div><script xmlns="" type="text/javascript">anchors.add();</script><div class="navfooter"><hr /><table width="100%" summary="Navigation footer"><tr><td width="40%" align="left"><a accesskey="p" href="Upgrading_notes.html">Prev</a> </td><td width="20%" align="center"><a accesskey="u" href="Upgrading_notes.html">Up</a></td><td width="40%" align="right"> <a accesskey="n" href="_changes_from_2_8_4_to_2_8_5.html">Next</a></td></tr><tr><td width="40%" align="left" valign="top"> </td><td width="20%" align="center"><a accesskey="h" href="index.html">Home</a></td><td width="40%" align="right" valign="top"> </td></tr></table></div></body></html>
+		Last updated 2026-12-16 17:48:21 -- Network UPS Tools 2.8.5.2105</div><script xmlns="" type="text/javascript">anchors.add();</script><div class="navfooter"><hr /><table width="100%" summary="Navigation footer"><tr><td width="40%" align="left"><a accesskey="p" href="Upgrading_notes.html">Prev</a> </td><td width="20%" align="center"><a accesskey="u" href="Upgrading_notes.html">Up</a></td><td width="40%" align="right"> <a accesskey="n" href="_changes_from_2_8_4_to_2_8_5.html">Next</a></td></tr><tr><td width="40%" align="left" valign="top"> </td><td width="20%" align="center"><a accesskey="h" href="index.html">Home</a></td><td width="40%" align="right" valign="top"> </td></tr></table></div></body></html>
