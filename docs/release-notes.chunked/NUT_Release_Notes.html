@@ -1146,6 +1146,8 @@ Added the <code class="literal">microdowell-hid</code> subdriver for the MicroDo
       welcome), so these devices would now report <code class="literal">battery.voltage</code> and
       <code class="literal">battery.voltage.nominal</code>. [<a class="ulink" href="https://github.com/networkupstools/nut/issues/2380" target="_top">issue #2380</a>, <a class="ulink" href="https://github.com/networkupstools/nut/pull/3617" target="_top">PR #3617</a>]
 </li><li class="listitem">
+<code class="literal">cps-hid</code> subdriver: fixed the ability to set <code class="literal">input.sensitivity</code>. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3949" target="_top">PR #3949</a>]
+</li><li class="listitem">
 <code class="literal">cps-hid</code> subdriver: widened under-declared Logical Maximums for
       <code class="literal">UPS.Input.Voltage</code>, <code class="literal">UPS.Input.ConfigVoltage</code>, <code class="literal">UPS.PowerSummary.Voltage</code>
       and <code class="literal">UPS.PowerSummary.ConfigVoltage</code> on CyberPower HID devices (e.g.
@@ -1254,6 +1256,12 @@ Added the <code class="literal">ugreen-hid</code> subdriver for the Ugreen US200
       The frame is decoded only for the product strings the subdriver lists;
       sibling models on the same USB ID still claim the subdriver to get the
       standard mappings, but publish no vendor values. [<a class="ulink" href="https://github.com/networkupstools/nut/issues/3779" target="_top">issue #3779</a>]
+</li><li class="listitem">
+<code class="literal">ugreen-hid</code> subdriver no longer publishes <code class="literal">battery.runtime: 65535</code>
+      (the firmware’s fixed "unknown" value on mains power), and no longer
+      reports <code class="literal">OL DISCHRG</code> for the Ugreen US3000, whose firmware raises the
+      <code class="literal">Discharging</code> status bit together with <code class="literal">ACPresent</code> while on mains;
+      <code class="literal">Discharging</code> is now only trusted when AC is not present. [<a class="ulink" href="https://github.com/networkupstools/nut/issues/2987" target="_top">issue #2987</a>]
 </li></ul></div></li><li class="listitem"><p class="simpara">
 <code class="literal">snmp-ups</code> driver updates:
 </p><div class="itemizedlist"><ul class="itemizedlist" style="list-style-type: circle; "><li class="listitem">
@@ -7387,4 +7395,4 @@ configure now picks up the right flags for gd automatically if gd
 Shutdowns on FreeBSD using the genericups driver should work again.
    [Petri Riihikallio]
 </li></ul></div></div><div class="section"><div class="titlepage"><div><div><h3 class="title"><a id="_historic_releases"></a>2.34. Historic releases</h3></div></div></div><p>More ancient history is not covered in detail here.</p><p>You can see <a class="ulink" href="docs/history.txt" target="_top">docs/history.txt</a> for more details.</p></div></div><div xmlns="" class="navfooter nut_footer"><hr />
-		Last updated 2026-12-17 12:22:19 -- Network UPS Tools 2.8.5.2105</div><script xmlns="" type="text/javascript">anchors.add();</script><div class="navfooter"><hr /><table width="100%" summary="Navigation footer"><tr><td width="40%" align="left"><a accesskey="p" href="_introduction.html">Prev</a> </td><td width="20%" align="center"> </td><td width="40%" align="right"> <a accesskey="n" href="NUT_Upgrading_Notes.html">Next</a></td></tr><tr><td width="40%" align="left" valign="top"> </td><td width="20%" align="center"><a accesskey="h" href="index.html">Home</a></td><td width="40%" align="right" valign="top"> </td></tr></table></div></body></html>
+		Last updated 2026-12-17 14:52:24 -- Network UPS Tools 2.8.5.2105</div><script xmlns="" type="text/javascript">anchors.add();</script><div class="navfooter"><hr /><table width="100%" summary="Navigation footer"><tr><td width="40%" align="left"><a accesskey="p" href="_introduction.html">Prev</a> </td><td width="20%" align="center"> </td><td width="40%" align="right"> <a accesskey="n" href="NUT_Upgrading_Notes.html">Next</a></td></tr><tr><td width="40%" align="left" valign="top"> </td><td width="20%" align="center"><a accesskey="h" href="index.html">Home</a></td><td width="40%" align="right" valign="top"> </td></tr></table></div></body></html>
