@@ -913,8 +913,11 @@ the <a href="upsclient.html">upsclient(3)</a> library.</p></div>
 </dt>
 <dd>
 <p>
-Exit after specified amount of updates.  Default is <em>0</em> for infinite loop
-(until interrupted otherwise).
+Exit after the specified number of polling cycles. With a positive count,
+any sample write or flush error makes the final exit status unsuccessful,
+even if later samples succeed. Use <strong>-F</strong> to collect this status when logging
+to a file. On Unix, <strong>-B</strong> lets the parent exit before polling begins. The default
+count is <em>0</em> (run until interrupted). See <a href="#write-errors">Write errors</a> below.
 </p>
 </dd>
 <dt class="hdlist1">
@@ -1116,6 +1119,17 @@ corresponding to different systems, when logging them to the same target.</p></d
 </div>
 </div>
 <div class="sect1">
+<h2 id="write-errors">WRITE ERRORS</h2>
+<div class="sectionbody">
+<div class="paragraph"><p>If a sample write or flush returns an error, <strong>upslog</strong> reports the destination
+and continues polling all systems. It suppresses repeated errors for that
+destination until a sample succeeds there. The logger does not retry the
+failed sample. A partial line may remain in the output.</p></div>
+<div class="paragraph"><p>On systems with <code>SIGPIPE</code>, closing a pipe reader can terminate <strong>upslog</strong>.
+If the signal is ignored, the logger reports the write error as usual.</p></div>
+</div>
+</div>
+<div class="sect1">
 <h2 id="_log_rotation">LOG ROTATION</h2>
 <div class="sectionbody">
 <div class="paragraph"><p><strong>upslog</strong> writes its PID to <code>upslog.pid</code>, and will reopen the log file if you
@@ -1174,7 +1188,7 @@ and is automatically applied per-connection.</p></div>
 <div id="footnotes"><hr /></div>
 <div id="footer">
 <div id="footer-text">
-Last updated 2026-12-17 11:58:48 UTC -- Network UPS Tools 2.8.5.2105
+Last updated 2026-12-17 12:10:38 UTC -- Network UPS Tools 2.8.5.2105
 <script type="text/javascript">anchors.add();</script>
 </div>
 </div>

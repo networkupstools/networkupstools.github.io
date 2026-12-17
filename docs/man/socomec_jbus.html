@@ -888,18 +888,23 @@ the <a href="huawei-ups2000.html">huawei-ups2000(8)</a> in that very same source
 <div class="paragraph"><p>The driver polls all documented JBUS addresses, and it is quite possible
 that your UPS model does not support one of them (e.g. the Digys does not
 support address <em>0x1020</em> which should provide the current UPS status).
-This should be logged with <code>LOG_ERR</code> from <code>modbus_read_input_registers()</code>
-along with the address that produced the error.</p></div>
+The driver logs the address of each failed read. A failed status read at
+0x1020 does not interrupt the poll. If the optional
+clock cannot be read, the driver uses configured defaults for <code>ups.date</code>
+and <code>ups.time</code> or omits those values.</p></div>
 </div>
 <div class="sect2">
 <h3 id="_data_stale">Data stale</h3>
 <div class="paragraph"><p>Under certain circumstances, some registers can return invalid values
-and trigger a "data stale" error. Once a data stale error has occurred,
-you should see error messages similar to the example below in the system
-log.</p></div>
+and trigger a "data stale" error. An unreadable measurement block (0x1060)
+also makes the data stale. A failed alarm read (0x1040) has the same
+effect, including a timeout on the first read. The one exception is an
+"Illegal data address" reply for an alarm block that has never been read
+successfully. The next complete poll restores current data. The following
+messages illustrate this sequence in the system log.</p></div>
 <div class="literalblock">
 <div class="content">
-<pre><code>socomec_jbus: modbus_read_input_registers(addr:XXXX, count:Z):
+<pre><code>socomec_jbus: ... modbus_read_registers(addr:XXXX, count:Z):
     Illegal data address
 upsd: Data for UPS [socomec] is stale - check driver
 upsd: UPS [socomec] data is no longer stale</code></pre>
@@ -963,7 +968,7 @@ libmodbus home page: <a href="http://libmodbus.org">http://libmodbus.org</a>
 <div id="footnotes"><hr /></div>
 <div id="footer">
 <div id="footer-text">
-Last updated 2026-12-17 11:58:50 UTC -- Network UPS Tools 2.8.5.2105
+Last updated 2026-12-17 12:10:39 UTC -- Network UPS Tools 2.8.5.2105
 <script type="text/javascript">anchors.add();</script>
 </div>
 </div>

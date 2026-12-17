@@ -60,6 +60,14 @@ Editing listeners with <code class="literal">nutconf</code> preserves the config
       the 16-bit item. Such items are now widened to their full range.
       [<a class="ulink" href="https://github.com/networkupstools/nut/issues/3789" target="_top">issue #3789</a>]
 </li><li class="listitem">
+<code class="literal">socomec_jbus</code> now marks data stale on measurement or alarm read
+      failures, except for an illegal-address reply from an alarm block
+      that has never been readable. Previously, a failed read could report
+      zero charge and low battery or clear an active alarm. If the clock
+      read fails, the driver restores configured defaults or omits the
+      time and date.
+      [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3937" target="_top">PR #3937</a>]
+</li><li class="listitem">
 <code class="literal">upsdrvctl shutdown</code> without a device name now also shuts down devices
       with <code class="literal">sdorder</code> above 0. The list was walked once for the first order
       only, so later orders were skipped. [<a class="ulink" href="https://github.com/networkupstools/nut/issues/3793" target="_top">issue #3793</a>]
@@ -1482,7 +1490,7 @@ Calls that the OpenBSD linker warns about at every link (as misused or
         and the Masterguard subdriver of <code class="literal">nutdrv_qx</code>, where the length was
         already checked; in <code class="literal">upsmon</code> and <code class="literal">upssched</code> the <code class="literal">strcpy()</code> only
         repeated the <code class="literal">xstrdup()</code> just before it.
-</li><li class="listitem">
+</li><li class="listitem"><p class="simpara">
 <code class="literal">rand()</code> and <code class="literal">random()</code> now go through a new <code class="literal">nut_random_bytes()</code> in
         <code class="literal">libcommon</code>, which uses <code class="literal">arc4random_buf()</code> where the system has it
         (BSDs, macOS, GNU libc 2.36 and newer), else <code class="literal">getrandom()</code> or
@@ -1493,7 +1501,14 @@ Calls that the OpenBSD linker warns about at every link (as misused or
         IDs of driver socket queries: they came from a <code class="literal">rand()</code> that was
         never seeded, so on most systems every start of <code class="literal">upsd</code> handed out
         the same sequence of IDs.
-</li><li class="listitem"><p class="simpara">
+</p><div class="itemizedlist"><ul class="itemizedlist" style="list-style-type: circle; "><li class="listitem">
+Drivers now exit with a failure status when <code class="literal">ups.conf</code> or <code class="literal">-x</code> sets
+      a variable or flag the driver does not know (e.g. a typo). They
+      printed a "Fatal error" but exited with status 0, so
+      <code class="literal">upsdrvctl shutdown</code> reported success without sending a shutdown
+      command, <code class="literal">-c reload-or-error</code> reported success, and a failed
+      start-up did not show as a failure. [<a class="ulink" href="https://github.com/networkupstools/nut/issues/3940" target="_top">issue #3940</a>]
+</li></ul></div></li><li class="listitem"><p class="simpara">
 NUT client libraries:
 </p><div class="itemizedlist"><ul class="itemizedlist" style="list-style-type: circle; "><li class="listitem">
 <code class="literal">PyNUTClient</code>: fixed parsing of escaped descriptions and values in
@@ -1647,6 +1662,10 @@ Added support for best-effort use of <code class="literal">nutauth.conf</code> f
       can only identify itself with some one (first seen) client certificate,
       if <code class="literal">CERTIDENT</code> settings are used. Multiple <code class="literal">CERTHOST</code> directives for
       specially trusted servers can be used. [<a class="ulink" href="https://github.com/networkupstools/nut/issues/3329" target="_top">#3329</a>]
+</li><li class="listitem">
+Report sample write and flush errors per destination. A foreground run
+      with a positive <code class="literal">-d</code> count returns failure if any sample write or flush
+      reported an error. [<a class="ulink" href="https://github.com/networkupstools/nut/pull/3853" target="_top">PR #3853</a>]
 </li></ul></div></li><li class="listitem"><p class="simpara">
 <code class="literal">upsstats</code>, <code class="literal">upsset</code>, <code class="literal">upsimage</code> CGI client updates:
 </p><div class="itemizedlist"><ul class="itemizedlist" style="list-style-type: circle; "><li class="listitem">
@@ -7368,4 +7387,4 @@ configure now picks up the right flags for gd automatically if gd
 Shutdowns on FreeBSD using the genericups driver should work again.
    [Petri Riihikallio]
 </li></ul></div></div><div class="section"><div class="titlepage"><div><div><h3 class="title"><a id="_historic_releases"></a>2.34. Historic releases</h3></div></div></div><p>More ancient history is not covered in detail here.</p><p>You can see <a class="ulink" href="docs/history.txt" target="_top">docs/history.txt</a> for more details.</p></div></div><div xmlns="" class="navfooter nut_footer"><hr />
-		Last updated 2026-12-17 11:59:31 -- Network UPS Tools 2.8.5.2105</div><script xmlns="" type="text/javascript">anchors.add();</script><div class="navfooter"><hr /><table width="100%" summary="Navigation footer"><tr><td width="40%" align="left"><a accesskey="p" href="_introduction.html">Prev</a> </td><td width="20%" align="center"> </td><td width="40%" align="right"> <a accesskey="n" href="NUT_Upgrading_Notes.html">Next</a></td></tr><tr><td width="40%" align="left" valign="top"> </td><td width="20%" align="center"><a accesskey="h" href="index.html">Home</a></td><td width="40%" align="right" valign="top"> </td></tr></table></div></body></html>
+		Last updated 2026-12-17 12:11:13 -- Network UPS Tools 2.8.5.2105</div><script xmlns="" type="text/javascript">anchors.add();</script><div class="navfooter"><hr /><table width="100%" summary="Navigation footer"><tr><td width="40%" align="left"><a accesskey="p" href="_introduction.html">Prev</a> </td><td width="20%" align="center"> </td><td width="40%" align="right"> <a accesskey="n" href="NUT_Upgrading_Notes.html">Next</a></td></tr><tr><td width="40%" align="left" valign="top"> </td><td width="20%" align="center"><a accesskey="h" href="index.html">Home</a></td><td width="40%" align="right" valign="top"> </td></tr></table></div></body></html>
